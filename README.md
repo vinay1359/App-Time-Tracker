@@ -1,4 +1,4 @@
-# 🚀 Time Tracker Pro - Advanced Application Time Tracking
+# Time Tracker Pro - Advanced Application Time Tracking
 
 <div align="center">
 
@@ -8,31 +8,29 @@
 ![.NET](https://img.shields.io/badge/.NET-8.0-purple.svg)
 ![Python](https://img.shields.io/badge/Python-3.8+-yellow.svg)
 
-**A modern, professional-grade Windows application for tracking time spent across different applications with a beautiful WPF interface.**
-
-[Features](#-features) • [Architecture](#-architecture) • [Installation](#-installation) • [Usage](#-usage) • [Development](#-development-setup) • [License](#-license)
+**A modern, professional-grade Windows application for tracking time spent across different applications with a WPF interface.**
 
 </div>
 
 ---
 
-## 📋 Overview
+## Overview
 
-Time Tracker Pro is a sophisticated desktop application that monitors and tracks time spent on various Windows applications in real-time. Built with a modern **C# WPF** frontend and **Python FastAPI** backend, it offers enterprise-grade performance with consumer-friendly design.
+Time Tracker Pro is a desktop application that monitors and tracks time spent on various Windows applications in real-time. Built with a modern **C# WPF** frontend and **Python FastAPI** backend, it offers enterprise-grade performance with consumer-friendly design.
 
-### ✨ Key Highlights
+###  Key Highlights
 
-- **🎨 Modern Material Design UI** - Stunning glassmorphism interface with gradient themes
-- **⚡ Real-Time Tracking** - Instant updates via WebSocket connection
-- **📊 Interactive Visualizations** - Beautiful charts and statistics
-- **🔒 Privacy-Focused** - Auto-pause on private browsing detection
-- **📅 Historical Data** - View and analyze past tracking data
-- **🎯 System Tray Integration** - Unobtrusive background operation
-- **⌨️ Global Hotkeys** - Quick control without switching windows
+- **Modern Material Design UI** - Stunning glassmorphism interface with gradient themes
+- **Real-Time Tracking** - Instant updates via WebSocket connection
+- **Interactive Visualizations** - Beautiful charts and statistics
+- **Privacy-Focused** - Auto-pause on private browsing detection
+- **Historical Data** - View and analyze past tracking data
+- **System Tray Integration** - Unobtrusive background operation
+- **Global Hotkeys** - Quick control without switching windows
 
 ---
 
-## 🏗️ Architecture
+##  Architecture
 
 Time Tracker Pro follows a **modern client-server architecture** with clear separation of concerns:
 
@@ -68,18 +66,6 @@ Time Tracker Pro follows a **modern client-server architecture** with clear sepa
          │                                        │
          └────────── Port 8000 (HTTP/WS) ────────┘
 
-┌─────────────────────────────────────────────────────────────────┐
-│                        DATA STORAGE                              │
-├─────────────────────────────────────────────────────────────────┤
-│  📁 %USERPROFILE%\TimeTracker\tracking_data.json                │
-│     {                                                            │
-│       "2025-12-30": {                                            │
-│         "chrome.exe": 3600.5,                                    │
-│         "Code.exe": 7200.3,                                      │
-│         ...                                                      │
-│       }                                                          │
-│     }                                                            │
-└─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Communication Protocol
@@ -99,30 +85,30 @@ Time Tracker Pro follows a **modern client-server architecture** with clear sepa
 
 ---
 
-## 🎯 Features
+##  Features
 
 ### Core Functionality
 
-#### 📊 Real-Time Activity Tracking
+####  Real-Time Activity Tracking
 - Monitors active window every second
 - Tracks time spent per application (by process name)
 - Accumulates time data throughout the day
 - Auto-saves data every 30 seconds
 
-#### 🎨 Modern User Interface
+####  Modern User Interface
 - **Material Design** themed WPF application
 - **Glassmorphism** effects with gradient backgrounds
 - **Interactive charts** showing time distribution
 - **Responsive layout** that adapts to window size
 - **Dark theme** optimized for extended use
 
-#### 📈 Data Visualization
+####  Data Visualization
 - **Today View**: Live table of all applications with time and percentage
 - **Pie Chart**: Visual representation of time distribution
 - **Statistics Cards**: Total time, app count, most used app, current status
 - **Historical Data**: View past days' tracking with date selector
 
-#### 🔒 Privacy Features
+####  Privacy Features
 - **Private Browsing Detection**: Auto-pause when InPrivate/Incognito detected
   - Microsoft Edge (InPrivate)
   - Google Chrome (Incognito)
@@ -131,19 +117,19 @@ Time Tracker Pro follows a **modern client-server architecture** with clear sepa
 - **Local Storage Only**: All data stored on your machine
 - **No Cloud Sync**: Complete privacy and control
 
-#### ⌨️ Keyboard Shortcuts
+####  Keyboard Shortcuts
 - `Ctrl + P` - Pause/Resume tracking
 - `Ctrl + R` - Resume tracking (alternative)
 - `Ctrl + Shift + Q` - Stop tracking and exit
 
-#### 🖥️ System Integration
+####  System Integration
 - **System Tray**: Minimize to tray for unobtrusive operation
 - **Auto-Start**: Option to start minimized
 - **Background Mode**: Runs silently in the background
 
 ---
 
-## 💻 Installation
+##  Installation
 
 ### Prerequisites
 
@@ -159,13 +145,13 @@ Time Tracker Pro follows a **modern client-server architecture** with clear sepa
 
 ### Quick Start
 
-#### 1️⃣ Clone the Repository
+####  Clone the Repository
 ```powershell
 git clone https://github.com/yourusername/App-Time-Tracker.git
 cd App-Time-Tracker
 ```
 
-#### 2️⃣ Setup Python Backend
+####  Setup Python Backend
 
 ```powershell
 # Create virtual environment (recommended)
@@ -176,7 +162,7 @@ python -m venv venv
 pip install -r requirements.txt
 ```
 
-#### 3️⃣ Build C# Frontend
+####  Build C# Frontend
 
 ```powershell
 cd frontend-wpf
@@ -186,7 +172,7 @@ dotnet build
 
 ---
 
-## 🚀 Usage
+##  Usage
 
 ### Starting the Application
 
@@ -219,23 +205,6 @@ Or run the compiled executable:
 .\frontend-wpf\bin\Debug\net8.0-windows\TimeTracker.exe
 ```
 
-#### Option 2: Create Startup Scripts
-
-**Create `start-backend.bat`:**
-```batch
-@echo off
-cd /d "%~dp0"
-call venv\Scripts\activate.bat
-python backend\api_server.py
-pause
-```
-
-**Create `start-frontend.bat`:**
-```batch
-@echo off
-cd /d "%~dp0frontend-wpf"
-dotnet run
-```
 
 ### Using the Application
 
@@ -273,7 +242,7 @@ While application is running (global hotkeys):
 
 ---
 
-## 🛠️ Development Setup
+##  Development Setup
 
 ### Project Structure
 
@@ -299,8 +268,7 @@ App-Time-Tracker/
 │
 ├── requirements.txt           # Python dependencies
 ├── README.md                  # This file
-├── LICENSE                    # GNU GPL v3.0
-└── run.bat                    # Legacy run script (deprecated)
+├── LICENSE                    # GNU GPL v3.0                
 ```
 
 ### Technology Stack
@@ -410,7 +378,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/api/pause -Method POST
 
 ---
 
-## 🔧 Configuration
+##  Configuration
 
 ### Backend Configuration
 
@@ -450,7 +418,7 @@ ApiService = new ApiService("http://127.0.0.1:8080");
 
 ---
 
-## 📊 Data Storage
+##  Data Storage
 
 ### Storage Location
 ```
@@ -474,57 +442,6 @@ Example: `C:\Users\YourName\TimeTracker\tracking_data.json`
 }
 ```
 
-### Backup and Export
-
-**Manual Backup:**
-```powershell
-# Backup current data
-Copy-Item "$env:USERPROFILE\TimeTracker\tracking_data.json" .\backup\
-
-# Restore from backup
-Copy-Item .\backup\tracking_data.json "$env:USERPROFILE\TimeTracker\"
-```
-
----
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-#### Backend Won't Start
-
-**Problem:** `ModuleNotFoundError: No module named 'fastapi'`
-```powershell
-# Solution: Install dependencies
-pip install -r requirements.txt
-```
-
-**Problem:** `Address already in use`
-```powershell
-# Solution: Kill process on port 8000
-netstat -ano | findstr :8000
-taskkill /PID <PID> /F
-```
-
-#### Frontend Won't Connect
-
-**Problem:** Connection indicator stays red
-
-1. Verify backend is running:
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/
-```
-
-2. Check firewall isn't blocking port 8000
-3. Verify correct API URL in Settings tab
-
-#### Data Not Saving
-
-**Problem:** Data resets on restart
-
-- Check write permissions to `%USERPROFILE%\TimeTracker\`
-- Verify backend didn't crash (check console output)
-- Look for error messages in backend terminal
 
 ### Getting Help
 
@@ -533,7 +450,7 @@ Invoke-RestMethod http://127.0.0.1:8000/
 
 ---
 
-## 🚧 Future Enhancements
+##  Future Enhancements
 
 - [ ] Export data to CSV/Excel
 - [ ] Application categorization (Productivity, Entertainment, etc.)
@@ -546,13 +463,13 @@ Invoke-RestMethod http://127.0.0.1:8000/
 
 ---
 
-## 📄 License
+##  License
 
 This project is licensed under the **GNU General Public License v3.0**.
 
 ```
 Time Tracker Pro - Application Time Tracking Software
-Copyright (C) 2025  Your Name
+Copyright (C) 2025  Vinay b
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -572,7 +489,7 @@ See [LICENSE](LICENSE) file for full text.
 
 ---
 
-## 🤝 Contributing
+##  Contributing
 
 Contributions are welcome! Please follow these guidelines:
 
@@ -582,45 +499,4 @@ Contributions are welcome! Please follow these guidelines:
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-### Contribution Areas
-
-- 🐛 Bug fixes
-- ✨ New features
-- 📝 Documentation improvements
-- 🎨 UI/UX enhancements
-- ⚡ Performance optimizations
-- 🧪 Test coverage
-
----
-
-## 👨‍💻 Author
-
-**Your Name**  
-GitHub: [@yourusername](https://github.com/yourusername)
-
----
-
-## 🙏 Acknowledgments
-
-- **Material Design In XAML** - Beautiful UI components
-- **LiveCharts** - Excellent charting library
-- **FastAPI** - Amazing Python web framework
-- **PyQt6** - Original inspiration for the project
-
----
-
-## 📊 Project Stats
-
-![GitHub stars](https://img.shields.io/github/stars/yourusername/App-Time-Tracker?style=social)
-![GitHub forks](https://img.shields.io/github/forks/yourusername/App-Time-Tracker?style=social)
-![GitHub watchers](https://img.shields.io/github/watchers/yourusername/App-Time-Tracker?style=social)
-
----
-
-<div align="center">
-
-**Made with ❤️ and ☕ for productivity enthusiasts**
-
-[⬆ Back to Top](#-time-tracker-pro---advanced-application-time-tracking)
-
-</div>
+  >
