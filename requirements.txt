@@ -1,5 +1,14 @@
-PyQt6>=6.4.0
+# Core dependencies for time tracking
 psutil>=5.9.0
 pygetwindow>=0.0.9
 pywin32>=305
 keyboard>=0.13.5
+
+# REST API dependencies
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+websockets>=12.0
+
+# Optional: PyQt6 (only if running old frontend or for GUI testing)
+# PyQt6>=6.4.0
