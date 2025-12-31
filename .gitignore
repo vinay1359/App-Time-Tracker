@@ -1,2 +1,38 @@
-.vscode/
+# =====================
+# Python
+# =====================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
 venv/
+ENV/
+.env.*
+
+# =====================
+# .NET / WPF
+# =====================
+frontend/bin/
+frontend/obj/
+
+# =====================
+# IDEs
+# =====================
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# =====================
+# OS files
+# =====================
+.DS_Store
+Thumbs.db
+
+# =====================
+# Logs
+# =====================
+*.log
