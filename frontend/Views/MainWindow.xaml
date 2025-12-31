@@ -47,8 +47,8 @@
 
     <!-- Main Window Border -->
     <Border CornerRadius="12" 
-            Background="{StaticResource BackgroundSecondary}"
-            BorderBrush="{StaticResource BorderLight}"
+            Background="{DynamicResource BackgroundSecondary}"
+            BorderBrush="{DynamicResource BorderLight}"
             BorderThickness="1">
         <Border.Effect>
             <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="0" Opacity="0.15"/>
@@ -66,7 +66,7 @@
             <Border x:Name="SidebarBorder"
                     Grid.Column="0" 
                     Width="240"
-                    Background="{StaticResource SidebarBackground}"
+                    Background="{DynamicResource SidebarBackground}"
                     CornerRadius="12,0,0,12">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -77,7 +77,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Logo / Header -->
-                    <Border Grid.Row="0" Padding="16,20,16,16">
+                    <Border Grid.Row="0" Padding="12,20,12,16">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -85,38 +85,48 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- App Icon / Toggle Button when collapsed -->
-                            <Button x:Name="BtnToggleSidebarIcon"
+                            <!-- App Icon - Always visible, clickable to expand when collapsed -->
+                            <Button x:Name="AppIconButton"
                                     Grid.Column="0"
-                                    Style="{StaticResource WindowControlButton}"
-                                    Click="BtnToggleSidebar_Click"
-                                    ToolTip="Expand Sidebar"
-                                    Width="36" Height="36"
-                                    Visibility="Collapsed">
-                                <Border Width="36" Height="36" 
-                                        Background="{StaticResource AccentPrimary}"
-                                        CornerRadius="8">
-                                    <materialDesign:PackIcon Kind="Menu" 
-                                                             Width="18" Height="18"
-                                                             Foreground="White"
-                                                             HorizontalAlignment="Center"
-                                                             VerticalAlignment="Center"/>
-                                </Border>
+                                    Click="AppIconButton_Click"
+                                    ToolTip="Click to expand/collapse sidebar"
+                                    Width="40" Height="40"
+                                    Cursor="Hand"
+                                    Background="Transparent"
+                                    BorderThickness="0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="IconBorder"
+                                                Width="40" Height="40" 
+                                                Background="{DynamicResource AccentPrimary}"
+                                                CornerRadius="10">
+                                            <Grid>
+                                                <!-- T icon when expanded -->
+                                                <TextBlock x:Name="AppIconText"
+                                                           Text="T" 
+                                                           FontSize="20" 
+                                                           FontWeight="Bold" 
+                                                           Foreground="White"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                                <!-- Menu icon when collapsed (controlled via code) -->
+                                                <materialDesign:PackIcon x:Name="AppIconMenu"
+                                                                         Kind="Menu" 
+                                                                         Width="22" Height="22"
+                                                                         Foreground="White"
+                                                                         HorizontalAlignment="Center"
+                                                                         VerticalAlignment="Center"
+                                                                         Visibility="Collapsed"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="IconBorder" Property="Background" Value="{DynamicResource AccentPrimaryHover}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
                             </Button>
-                            
-                            <!-- Regular App Icon (visible when expanded) -->
-                            <Border x:Name="AppIconBorder"
-                                    Grid.Column="0" 
-                                    Width="36" Height="36" 
-                                    Background="{StaticResource AccentPrimary}"
-                                    CornerRadius="8">
-                                <TextBlock Text="T" 
-                                           FontSize="18" 
-                                           FontWeight="Bold" 
-                                           Foreground="White"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"/>
-                            </Border>
 
                             <!-- App Name -->
                             <StackPanel x:Name="LogoText" 
@@ -129,19 +139,20 @@
                                            Foreground="White"/>
                                 <TextBlock Text="Professional" 
                                            FontSize="11" 
-                                           Foreground="{StaticResource TextOnDarkSecondary}"
+                                           Foreground="{DynamicResource TextOnDarkSecondary}"
                                            Margin="0,2,0,0"/>
                             </StackPanel>
 
-                            <!-- Toggle Sidebar -->
+                            <!-- Toggle Sidebar Button (only visible when expanded) -->
                             <Button x:Name="BtnToggleSidebar"
                                     Grid.Column="2"
                                     Style="{StaticResource WindowControlButton}"
                                     Click="BtnToggleSidebar_Click"
                                     ToolTip="Collapse Sidebar">
                                 <materialDesign:PackIcon x:Name="ToggleIcon" 
-                                                         Kind="MenuOpen" 
-                                                         Width="18" Height="18"/>
+                                                         Kind="ChevronLeft" 
+                                                         Width="20" Height="20"
+                                                         Foreground="White"/>
                             </Button>
                         </Grid>
                     </Border>
@@ -158,7 +169,7 @@
                                        Text="MAIN MENU" 
                                        FontSize="10" 
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextOnDarkSecondary}"
+                                       Foreground="{DynamicResource TextOnDarkSecondary}"
                                        Margin="24,8,0,12"
                                        Opacity="0.7"/>
 
@@ -228,7 +239,7 @@
                                        Text="INSIGHTS" 
                                        FontSize="10" 
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextOnDarkSecondary}"
+                                       Foreground="{DynamicResource TextOnDarkSecondary}"
                                        Margin="24,24,0,12"
                                        Opacity="0.7"/>
 
@@ -286,7 +297,7 @@
                             CornerRadius="0,0,0,12">
                         <StackPanel>
                             <!-- Connection Status -->
-                            <Border Background="{StaticResource SidebarBackgroundHover}"
+                            <Border Background="{DynamicResource SidebarBackgroundHover}"
                                     CornerRadius="8"
                                     Padding="12"
                                     Margin="0,0,0,12">
@@ -314,7 +325,7 @@
                                         <TextBlock x:Name="CurrentAppName"
                                                    Text="No active app"
                                                    FontSize="11"
-                                                   Foreground="{StaticResource TextOnDarkSecondary}"
+                                                   Foreground="{DynamicResource TextOnDarkSecondary}"
                                                    TextTrimming="CharacterEllipsis"
                                                    MaxWidth="150"/>
                                     </StackPanel>
@@ -354,8 +365,8 @@
 
                 <!-- Top Header Bar -->
                 <Border Grid.Row="0" 
-                        Background="{StaticResource BackgroundPrimary}"
-                        BorderBrush="{StaticResource BorderLight}"
+                        Background="{DynamicResource BackgroundPrimary}"
+                        BorderBrush="{DynamicResource BorderLight}"
                         BorderThickness="0,0,0,1"
                         Padding="24,16"
                         MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
@@ -371,11 +382,11 @@
                                        Text="Dashboard"
                                        FontSize="22"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimary}"/>
+                                       Foreground="{DynamicResource TextPrimary}"/>
                             <TextBlock x:Name="PageSubtitle"
                                        Text="Overview of your time tracking activity"
                                        FontSize="13"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        Margin="0,4,0,0"/>
                         </StackPanel>
 
@@ -383,24 +394,71 @@
                         <StackPanel Grid.Column="1" 
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
-                            <!-- Today's Date -->
-                            <Border Background="{StaticResource BackgroundTertiary}"
-                                    CornerRadius="8"
-                                    Padding="14,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="CalendarToday" 
-                                                             Width="16" Height="16"
-                                                             Foreground="{StaticResource TextSecondary}"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TodayDate"
-                                               Text="December 30, 2024"
-                                               FontSize="13"
-                                               FontWeight="Medium"
-                                               Foreground="{StaticResource TextPrimary}"
-                                               Margin="8,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
+                            <!-- Today's Date with Calendar Popup -->
+                            <ToggleButton x:Name="DateToggleButton"
+                                          IsChecked="{Binding IsOpen, ElementName=CalendarPopup, Mode=TwoWay}"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="DateBorder"
+                                                Background="{DynamicResource BackgroundTertiary}"
+                                                CornerRadius="8"
+                                                Padding="14,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="CalendarToday" 
+                                                                         Width="16" Height="16"
+                                                                         Foreground="{DynamicResource AccentPrimary}"
+                                                                         VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TodayDateInner"
+                                                           Text="{Binding Text, ElementName=TodayDate}"
+                                                           FontSize="13"
+                                                           FontWeight="Medium"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="8,0,0,0"
+                                                           VerticalAlignment="Center"/>
+                                                <materialDesign:PackIcon Kind="ChevronDown" 
+                                                                         Width="14" Height="14"
+                                                                         Foreground="{DynamicResource TextSecondary}"
+                                                                         VerticalAlignment="Center"
+                                                                         Margin="6,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="DateBorder" Property="Background" Value="{DynamicResource BorderLight}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            
+                            <!-- Hidden TextBlock to store date text -->
+                            <TextBlock x:Name="TodayDate" Text="Today, December 31" Visibility="Collapsed"/>
+                            
+                            <Popup x:Name="CalendarPopup"
+                                   PlacementTarget="{Binding ElementName=DateToggleButton}"
+                                   Placement="Bottom"
+                                   StaysOpen="False"
+                                   AllowsTransparency="True"
+                                   PopupAnimation="Fade"
+                                   HorizontalOffset="0"
+                                   VerticalOffset="4">
+                                <Border Background="{DynamicResource BackgroundPrimary}" 
+                                        CornerRadius="12" 
+                                        Padding="8"
+                                        BorderBrush="{DynamicResource BorderLight}"
+                                        BorderThickness="1">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="4" Opacity="0.2"/>
+                                    </Border.Effect>
+                                    <Calendar x:Name="TopBarCalendar"
+                                              SelectionMode="SingleDate"
+                                              SelectedDatesChanged="TopBarCalendar_SelectedDatesChanged"
+                                              Style="{DynamicResource MaterialDesignCalendarPortrait}"/>
+                                </Border>
+                            </Popup>
 
                             <!-- Refresh Button -->
                             <Button Style="{StaticResource ButtonIcon}"

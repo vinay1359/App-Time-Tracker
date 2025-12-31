@@ -34,56 +34,56 @@
                 <TextBlock x:Name="DateText"
                            Text="Today's Activity Timeline"
                            FontSize="14"
-                           Foreground="{StaticResource TextSecondary}"/>
+                           Foreground="{DynamicResource TextSecondary}"/>
             </StackPanel>
 
             <!-- Legend -->
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Border Background="#2563EB" Width="12" Height="12" CornerRadius="2" Margin="0,0,6,0"/>
-                <TextBlock Text="Development" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <TextBlock Text="Development" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <Border Background="#10B981" Width="12" Height="12" CornerRadius="2" Margin="0,0,6,0"/>
-                <TextBlock Text="Productivity" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <TextBlock Text="Productivity" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <Border Background="#F59E0B" Width="12" Height="12" CornerRadius="2" Margin="0,0,6,0"/>
-                <TextBlock Text="Browser" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <TextBlock Text="Browser" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <Border Background="#8B5CF6" Width="12" Height="12" CornerRadius="2" Margin="0,0,6,0"/>
-                <TextBlock Text="Communication" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <TextBlock Text="Communication" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <Border Background="#6B7280" Width="12" Height="12" CornerRadius="2" Margin="0,0,6,0"/>
-                <TextBlock Text="Other" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                <TextBlock Text="Other" FontSize="11" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
 
         <!-- Stats Summary -->
         <UniformGrid Grid.Row="1" Rows="1" Columns="4" Margin="0,0,0,20">
-            <Border Background="White" CornerRadius="10" Padding="16" Margin="0,0,8,0"
-                    BorderThickness="1" BorderBrush="{StaticResource BorderLight}">
+            <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="10" Padding="16" Margin="0,0,8,0"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderLight}">
                 <StackPanel>
-                    <TextBlock Text="Active Since" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    <TextBlock Text="Active Since" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                     <TextBlock x:Name="ActiveSinceText" Text="--:--" FontSize="20" FontWeight="Bold" 
-                               Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
+                               Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
-            <Border Background="White" CornerRadius="10" Padding="16" Margin="4,0"
-                    BorderThickness="1" BorderBrush="{StaticResource BorderLight}">
+            <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="10" Padding="16" Margin="4,0"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderLight}">
                 <StackPanel>
-                    <TextBlock Text="Total Active Time" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    <TextBlock Text="Total Active Time" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                     <TextBlock x:Name="TotalActiveText" Text="0h 0m" FontSize="20" FontWeight="Bold" 
-                               Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
+                               Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
-            <Border Background="White" CornerRadius="10" Padding="16" Margin="4,0"
-                    BorderThickness="1" BorderBrush="{StaticResource BorderLight}">
+            <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="10" Padding="16" Margin="4,0"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderLight}">
                 <StackPanel>
-                    <TextBlock Text="Apps Used" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    <TextBlock Text="Apps Used" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                     <TextBlock x:Name="AppsUsedText" Text="0" FontSize="20" FontWeight="Bold" 
-                               Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
+                               Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
-            <Border Background="White" CornerRadius="10" Padding="16" Margin="8,0,0,0"
-                    BorderThickness="1" BorderBrush="{StaticResource BorderLight}">
+            <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="10" Padding="16" Margin="8,0,0,0"
+                    BorderThickness="1" BorderBrush="{DynamicResource BorderLight}">
                 <StackPanel>
-                    <TextBlock Text="Current App" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    <TextBlock Text="Current App" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                     <TextBlock x:Name="CurrentAppText" Text="--" FontSize="14" FontWeight="Bold" 
-                               Foreground="{StaticResource AccentPrimary}" Margin="0,4,0,0" 
+                               Foreground="{DynamicResource AccentPrimary}" Margin="0,4,0,0" 
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Border>
@@ -91,10 +91,10 @@
 
         <!-- Timeline Content -->
         <Border Grid.Row="2" 
-                Background="White"
+                Background="{DynamicResource BackgroundPrimary}"
                 CornerRadius="12"
                 BorderThickness="1"
-                BorderBrush="{StaticResource BorderLight}"
+                BorderBrush="{DynamicResource BorderLight}"
                 Padding="24">
             <Grid>
                 <Grid.RowDefinitions>
@@ -111,13 +111,13 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="TIME" 
                                FontSize="10" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextTertiary}"/>
+                               Foreground="{DynamicResource TextTertiary}"/>
                     <TextBlock Grid.Column="1" Text="APPLICATION" 
                                FontSize="10" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextTertiary}"/>
+                               Foreground="{DynamicResource TextTertiary}"/>
                     <TextBlock Grid.Column="2" Text="DURATION" 
                                FontSize="10" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextTertiary}"
+                               Foreground="{DynamicResource TextTertiary}"
                                HorizontalAlignment="Right"/>
                 </Grid>
 
@@ -126,7 +126,7 @@
                     <ItemsControl x:Name="TimelineItems">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderLight}" 
+                                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderLight}" 
                                         Padding="0,8" Margin="0,0,0,4">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -141,7 +141,7 @@
                                                    Text="{Binding TimeLabel}"
                                                    FontSize="12"
                                                    FontWeight="Medium"
-                                                   Foreground="{StaticResource TextSecondary}"
+                                                   Foreground="{DynamicResource TextSecondary}"
                                                    VerticalAlignment="Center"/>
 
                                         <!-- Color Indicator -->
@@ -156,10 +156,10 @@
                                             <TextBlock Text="{Binding AppName}"
                                                        FontSize="13"
                                                        FontWeight="Medium"
-                                                       Foreground="{StaticResource TextPrimary}"/>
+                                                       Foreground="{DynamicResource TextPrimary}"/>
                                             <TextBlock Text="{Binding WindowTitle}"
                                                        FontSize="11"
-                                                       Foreground="{StaticResource TextTertiary}"
+                                                       Foreground="{DynamicResource TextTertiary}"
                                                        TextTrimming="CharacterEllipsis"
                                                        MaxWidth="400"
                                                        Margin="0,2,0,0"/>
@@ -169,7 +169,7 @@
                                         <TextBlock Grid.Column="3"
                                                    Text="{Binding Duration}"
                                                    FontSize="12"
-                                                   Foreground="{StaticResource TextSecondary}"
+                                                   Foreground="{DynamicResource TextSecondary}"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Center"/>
                                     </Grid>
@@ -187,17 +187,17 @@
                             Visibility="Collapsed">
                     <materialDesign:PackIcon Kind="TimelineClockOutline"
                                              Width="64" Height="64"
-                                             Foreground="{StaticResource BorderMedium}"
+                                             Foreground="{DynamicResource BorderMedium}"
                                              HorizontalAlignment="Center"/>
                     <TextBlock Text="No timeline data yet"
                                FontSize="16"
                                FontWeight="Medium"
-                               Foreground="{StaticResource TextSecondary}"
+                               Foreground="{DynamicResource TextSecondary}"
                                Margin="0,16,0,0"
                                HorizontalAlignment="Center"/>
                     <TextBlock Text="Start using apps and your timeline will appear here"
                                FontSize="13"
-                               Foreground="{StaticResource TextTertiary}"
+                               Foreground="{DynamicResource TextTertiary}"
                                Margin="0,6,0,0"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
@@ -205,3 +205,6 @@
         </Border>
     </Grid>
 </Page>
+
+
+

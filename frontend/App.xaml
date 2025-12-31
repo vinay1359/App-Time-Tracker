@@ -7,9 +7,10 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Material Design -->
-                <materialDesign:BundledTheme BaseTheme="Dark" 
-                                           PrimaryColor="DeepPurple" 
-                                           SecondaryColor="Lime" />
+                <materialDesign:BundledTheme x:Name="AppTheme"
+                                           BaseTheme="Light" 
+                                           PrimaryColor="Blue" 
+                                           SecondaryColor="LightBlue" />
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.Defaults.xaml" />
                 
                 <!-- Custom Styles -->

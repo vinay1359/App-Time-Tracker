@@ -833,6 +833,7 @@ namespace TimeTrackerWPF.Views.Pages
     {
         private readonly ApiService _apiService;
         private readonly LocalStorageService _localStorage;
+        private AppSettings _currentSettings = new();
 
         public SettingsPage(ApiService apiService)
         {
@@ -845,44 +846,187 @@ namespace TimeTrackerWPF.Views.Pages
         private async void SettingsPage_Loaded(object sender, RoutedEventArgs e)
         {
             await LoadSettingsAsync();
-            
-            // Setup Dark Mode toggle event
+            SetupEventHandlers();
+        }
+
+        private void SetupEventHandlers()
+        {
+            // Start with Windows toggle
+            if (FindName("StartWithWindowsToggle") is System.Windows.Controls.Primitives.ToggleButton startToggle)
+            {
+                startToggle.Checked += async (s, e) => { _currentSettings.StartWithWindows = true; await SaveSettingsAsync(); SetStartupWithWindows(true); };
+                startToggle.Unchecked += async (s, e) => { _currentSettings.StartWithWindows = false; await SaveSettingsAsync(); SetStartupWithWindows(false); };
+            }
+
+            // Minimize to Tray toggle
+            if (FindName("MinimizeToTrayToggle") is System.Windows.Controls.Primitives.ToggleButton trayToggle)
+            {
+                trayToggle.Checked += async (s, e) => { _currentSettings.MinimizeToTray = true; await SaveSettingsAsync(); };
+                trayToggle.Unchecked += async (s, e) => { _currentSettings.MinimizeToTray = false; await SaveSettingsAsync(); };
+            }
+
+            // Dark Mode toggle
             if (FindName("DarkModeToggle") is System.Windows.Controls.Primitives.ToggleButton darkToggle)
             {
                 darkToggle.IsChecked = App.IsDarkMode;
-                darkToggle.Checked += DarkModeToggle_Changed;
-                darkToggle.Unchecked += DarkModeToggle_Changed;
+                darkToggle.Checked += async (s, e) => { App.ToggleDarkMode(true); _currentSettings.DarkMode = true; await SaveSettingsAsync(); };
+                darkToggle.Unchecked += async (s, e) => { App.ToggleDarkMode(false); _currentSettings.DarkMode = false; await SaveSettingsAsync(); };
             }
-        }
 
-        private void DarkModeToggle_Changed(object sender, RoutedEventArgs e)
-        {
-            if (sender is System.Windows.Controls.Primitives.ToggleButton toggle)
+            // Track Idle toggle
+            if (FindName("TrackIdleToggle") is System.Windows.Controls.Primitives.ToggleButton idleToggle)
             {
-                App.ToggleDarkMode(toggle.IsChecked == true);
+                idleToggle.Checked += async (s, e) => { _currentSettings.TrackIdleTime = true; await SaveSettingsAsync(); };
+                idleToggle.Unchecked += async (s, e) => { _currentSettings.TrackIdleTime = false; await SaveSettingsAsync(); };
+            }
+
+            // Idle Timeout ComboBox
+            if (FindName("IdleTimeoutCombo") is ComboBox idleCombo)
+            {
+                idleCombo.SelectionChanged += async (s, e) =>
+                {
+                    if (idleCombo.SelectedIndex >= 0)
+                    {
+                        var timeouts = new[] { 1, 5, 10, 15 };
+                        _currentSettings.IdleTimeoutMinutes = timeouts[idleCombo.SelectedIndex];
+                        await SaveSettingsAsync();
+                    }
+                };
+            }
+
+            // Update Interval ComboBox
+            if (FindName("UpdateIntervalCombo") is ComboBox intervalCombo)
+            {
+                intervalCombo.SelectionChanged += async (s, e) =>
+                {
+                    if (intervalCombo.SelectedIndex >= 0)
+                    {
+                        var intervals = new[] { 1, 2, 5 };
+                        _currentSettings.UpdateIntervalSeconds = intervals[intervalCombo.SelectedIndex];
+                        await SaveSettingsAsync();
+                    }
+                };
             }
         }
 
         private async System.Threading.Tasks.Task LoadSettingsAsync()
         {
-            // Load current settings
-            var dataFolder = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TimeTracker"
-            );
-            if (FindName("DataLocationText") is TextBlock dataText)
-                dataText.Text = dataFolder;
-            
-            // Load statistics
-            var summary = await _localStorage.GetWeeklySummaryAsync();
-            if (summary != null)
+            try
+            {
+                // Load settings from local storage
+                _currentSettings = await _localStorage.LoadSettingsAsync();
+
+                // Update UI with current settings
+                if (FindName("StartWithWindowsToggle") is System.Windows.Controls.Primitives.ToggleButton startToggle)
+                    startToggle.IsChecked = _currentSettings.StartWithWindows;
+
+                if (FindName("MinimizeToTrayToggle") is System.Windows.Controls.Primitives.ToggleButton trayToggle)
+                    trayToggle.IsChecked = _currentSettings.MinimizeToTray;
+
+                if (FindName("DarkModeToggle") is System.Windows.Controls.Primitives.ToggleButton darkToggle)
+                    darkToggle.IsChecked = _currentSettings.DarkMode;
+
+                if (FindName("TrackIdleToggle") is System.Windows.Controls.Primitives.ToggleButton idleToggle)
+                    idleToggle.IsChecked = _currentSettings.TrackIdleTime;
+
+                if (FindName("IdleTimeoutCombo") is ComboBox idleCombo)
+                {
+                    idleCombo.SelectedIndex = _currentSettings.IdleTimeoutMinutes switch
+                    {
+                        1 => 0,
+                        5 => 1,
+                        10 => 2,
+                        15 => 3,
+                        _ => 1
+                    };
+                }
+
+                if (FindName("UpdateIntervalCombo") is ComboBox intervalCombo)
+                {
+                    intervalCombo.SelectedIndex = _currentSettings.UpdateIntervalSeconds switch
+                    {
+                        1 => 0,
+                        2 => 1,
+                        5 => 2,
+                        _ => 0
+                    };
+                }
+
+                // Set data location text
+                var dataFolder = _localStorage.GetDataDirectory();
+                if (FindName("DataLocationText") is TextBlock dataText)
+                    dataText.Text = dataFolder;
+
+                // Load statistics
+                await LoadStatisticsAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading settings: {ex.Message}");
+            }
+        }
+
+        private async System.Threading.Tasks.Task LoadStatisticsAsync()
+        {
+            try
             {
                 var availableDates = _localStorage.GetAvailableDates();
+                var summary = await _localStorage.GetWeeklySummaryAsync();
+
                 if (FindName("TotalDaysTracked") is TextBlock daysText)
                     daysText.Text = $"{availableDates.Count} days tracked";
-                
-                if (FindName("TotalTimeTracked") is TextBlock timeText)
+
+                if (FindName("TotalTimeTracked") is TextBlock timeText && summary != null)
                     timeText.Text = FormatTime(summary.TotalTime);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading statistics: {ex.Message}");
+            }
+        }
+
+        private async System.Threading.Tasks.Task SaveSettingsAsync()
+        {
+            try
+            {
+                await _localStorage.SaveSettingsAsync(_currentSettings);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error saving settings: {ex.Message}");
+            }
+        }
+
+        private void SetStartupWithWindows(bool enable)
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
+
+                if (key == null) return;
+
+                var appName = "TimeTracker";
+                var appPath = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                
+                // For .NET Core apps, we need to use the exe path
+                if (appPath.EndsWith(".dll"))
+                {
+                    appPath = appPath.Replace(".dll", ".exe");
+                }
+
+                if (enable)
+                {
+                    key.SetValue(appName, $"\"{appPath}\"");
+                }
+                else
+                {
+                    key.DeleteValue(appName, false);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not modify startup settings: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -898,10 +1042,7 @@ namespace TimeTrackerWPF.Views.Pages
         {
             try
             {
-                var dataFolder = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "TimeTracker"
-                );
+                var dataFolder = _localStorage.GetDataDirectory();
                 if (!System.IO.Directory.Exists(dataFolder))
                 {
                     System.IO.Directory.CreateDirectory(dataFolder);
@@ -922,13 +1063,20 @@ namespace TimeTrackerWPF.Views.Pages
                 {
                     FileName = $"TimeTracker_Export_{DateTime.Now:yyyy-MM-dd}",
                     DefaultExt = ".json",
-                    Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*"
+                    Filter = "JSON Files (*.json)|*.json|CSV Files (*.csv)|*.csv|All Files (*.*)|*.*"
                 };
 
                 if (dialog.ShowDialog() == true)
                 {
-                    var exportData = await _localStorage.ExportAllDataAsync();
-                    await System.IO.File.WriteAllTextAsync(dialog.FileName, exportData);
+                    if (dialog.FilterIndex == 2) // CSV selected
+                    {
+                        await ExportToCsvAsync(dialog.FileName);
+                    }
+                    else
+                    {
+                        var exportData = await _localStorage.ExportAllDataAsync();
+                        await System.IO.File.WriteAllTextAsync(dialog.FileName, exportData);
+                    }
                     MessageBox.Show($"Data exported successfully to:\n{dialog.FileName}", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
@@ -936,6 +1084,36 @@ namespace TimeTrackerWPF.Views.Pages
             {
                 MessageBox.Show($"Error exporting data: {ex.Message}", "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private async System.Threading.Tasks.Task ExportToCsvAsync(string filePath)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Date,Application,Time (seconds),Time (formatted),Category,Percentage");
+
+            foreach (var date in _localStorage.GetAvailableDates())
+            {
+                var data = await _localStorage.LoadDailyDataAsync(date);
+                if (data?.Apps != null)
+                {
+                    foreach (var app in data.Apps)
+                    {
+                        var timeFormatted = FormatTime(app.TimeSpentSeconds);
+                        sb.AppendLine($"{date:yyyy-MM-dd},{EscapeCsv(app.ProcessName)},{app.TimeSpentSeconds},{timeFormatted},{app.Category},{app.Percentage:F2}%");
+                    }
+                }
+            }
+
+            await System.IO.File.WriteAllTextAsync(filePath, sb.ToString());
+        }
+
+        private string EscapeCsv(string value)
+        {
+            if (value.Contains(",") || value.Contains("\"") || value.Contains("\n"))
+            {
+                return $"\"{value.Replace("\"", "\"\"")}\"";
+            }
+            return value;
         }
 
         private void ClearData_Click(object sender, RoutedEventArgs e)
@@ -953,6 +1131,7 @@ namespace TimeTrackerWPF.Views.Pages
                 {
                     _localStorage.ClearAllData();
                     MessageBox.Show("All tracking data has been cleared successfully!", "Data Cleared", MessageBoxButton.OK, MessageBoxImage.Information);
+                    _ = LoadStatisticsAsync(); // Refresh statistics
                 }
                 catch (Exception ex)
                 {

@@ -27,10 +27,10 @@
 
             <!-- Weekly Overview -->
             <Border Grid.Row="0" 
-                    Background="White"
+                    Background="{DynamicResource BackgroundPrimary}"
                     CornerRadius="12"
                     BorderThickness="1"
-                    BorderBrush="{StaticResource BorderLight}"
+                    BorderBrush="{DynamicResource BorderLight}"
                     Padding="24"
                     Margin="0,0,0,20">
                 <Grid>
@@ -43,10 +43,10 @@
                         <TextBlock Text="Weekly Usage Overview"
                                    FontSize="16"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimary}"/>
+                                   Foreground="{DynamicResource TextPrimary}"/>
                         <TextBlock Text="Your application usage over the past 7 days"
                                    FontSize="12"
-                                   Foreground="{StaticResource TextSecondary}"
+                                   Foreground="{DynamicResource TextSecondary}"
                                    Margin="0,4,0,0"/>
                     </StackPanel>
 
@@ -63,35 +63,35 @@
 
             <!-- Statistics Cards -->
             <UniformGrid Grid.Row="1" Rows="1" Columns="3" Margin="0,0,0,20">
-                <Border Background="White" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource BorderLight}" Padding="20" Margin="0,0,10,0">
+                <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderLight}" Padding="20" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="Average Daily" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-                        <TextBlock x:Name="AvgDailyTime" Text="0h 0m" FontSize="28" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,8,0,0"/>
-                        <TextBlock Text="time tracked per day" FontSize="11" Foreground="{StaticResource TextTertiary}" Margin="0,4,0,0"/>
+                        <TextBlock Text="Average Daily" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                        <TextBlock x:Name="AvgDailyTime" Text="0h 0m" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,8,0,0"/>
+                        <TextBlock Text="time tracked per day" FontSize="11" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="White" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource BorderLight}" Padding="20" Margin="5,0">
+                <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderLight}" Padding="20" Margin="5,0">
                     <StackPanel>
-                        <TextBlock Text="Most Active Day" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-                        <TextBlock x:Name="MostActiveDay" Text="N/A" FontSize="28" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,8,0,0"/>
-                        <TextBlock Text="highest usage day" FontSize="11" Foreground="{StaticResource TextTertiary}" Margin="0,4,0,0"/>
+                        <TextBlock Text="Most Active Day" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                        <TextBlock x:Name="MostActiveDay" Text="N/A" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,8,0,0"/>
+                        <TextBlock Text="highest usage day" FontSize="11" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="White" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource BorderLight}" Padding="20" Margin="10,0,0,0">
+                <Border Background="{DynamicResource BackgroundPrimary}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderLight}" Padding="20" Margin="10,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="Weekly Total" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-                        <TextBlock x:Name="WeeklyTotal" Text="0h 0m" FontSize="28" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,8,0,0"/>
-                        <TextBlock Text="total time this week" FontSize="11" Foreground="{StaticResource TextTertiary}" Margin="0,4,0,0"/>
+                        <TextBlock Text="Weekly Total" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                        <TextBlock x:Name="WeeklyTotal" Text="0h 0m" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,8,0,0"/>
+                        <TextBlock Text="total time this week" FontSize="11" Foreground="{DynamicResource TextTertiary}" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
             <!-- Top Apps List -->
             <Border Grid.Row="2" 
-                    Background="White"
+                    Background="{DynamicResource BackgroundPrimary}"
                     CornerRadius="12"
                     BorderThickness="1"
-                    BorderBrush="{StaticResource BorderLight}"
+                    BorderBrush="{DynamicResource BorderLight}"
                     Padding="24">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -103,7 +103,7 @@
                         <TextBlock Text="Top Applications This Week"
                                    FontSize="16"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimary}"/>
+                                   Foreground="{DynamicResource TextPrimary}"/>
                     </StackPanel>
 
                     <ItemsControl x:Name="TopAppsList" Grid.Row="1">
@@ -116,16 +116,16 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Width="36" Height="36" Background="{StaticResource AccentLight}" CornerRadius="8" Margin="0,0,12,0">
+                                    <Border Grid.Column="0" Width="36" Height="36" Background="{DynamicResource AccentLight}" CornerRadius="8" Margin="0,0,12,0">
                                         <TextBlock Text="{Binding AppIcon}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding AppName}" FontWeight="Medium" Foreground="{StaticResource TextPrimary}"/>
-                                        <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" Background="#E5E7EB" Foreground="{StaticResource AccentPrimary}" BorderThickness="0" Margin="0,6,0,0"/>
+                                        <TextBlock Text="{Binding AppName}" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}"/>
+                                        <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" Background="#E5E7EB" Foreground="{DynamicResource AccentPrimary}" BorderThickness="0" Margin="0,6,0,0"/>
                                     </StackPanel>
 
-                                    <TextBlock Grid.Column="2" Text="{Binding TimeFormatted}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding TimeFormatted}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="16,0,0,0"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -135,3 +135,6 @@
         </Grid>
     </ScrollViewer>
 </Page>
+
+
+
