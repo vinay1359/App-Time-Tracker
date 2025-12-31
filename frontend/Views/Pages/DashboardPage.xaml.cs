@@ -14,13 +14,16 @@ namespace TimeTrackerWPF.Views.Pages
     public partial class DashboardPage : Page
     {
         private ApiService? _apiService;
+        private readonly LocalStorageService _localStorage;
         private ObservableCollection<AppTimeViewModel> _applications;
         private DateTime _lastUpdate = DateTime.Now;
+        private DateTime _selectedDate = DateTime.Today;
 
         public DashboardPage()
         {
             InitializeComponent();
             _applications = new ObservableCollection<AppTimeViewModel>();
+            _localStorage = LocalStorageService.Instance;
             ApplicationsDataGrid.ItemsSource = _applications;
             
             LoadDashboardData();
@@ -37,65 +40,26 @@ namespace TimeTrackerWPF.Views.Pages
             LoadDashboardData();
         }
 
-        private void Calendar_SelectedDatesChanged(object? sender, SelectionChangedEventArgs e)
+        public void SetSelectedDate(DateTime date)
         {
-            if (DashboardCalendar.SelectedDate.HasValue)
-            {
-                var selectedDate = DashboardCalendar.SelectedDate.Value;
-                var daysAgo = (DateTime.Today - selectedDate.Date).Days;
-                
-                if (daysAgo == 0)
-                {
-                    SelectedDateText.Text = "Today";
-                    LoadDashboardData(); // Reload today's data
-                }
-                else if (daysAgo == 1)
-                {
-                    SelectedDateText.Text = "Yesterday";
-                    LoadHistoricalData(selectedDate);
-                }
-                else if (daysAgo > 0)
-                {
-                    SelectedDateText.Text = selectedDate.ToString("MMM d, yyyy");
-                    LoadHistoricalData(selectedDate);
-                }
-                else
-                {
-                    // Future date selected
-                    SelectedDateText.Text = "Future date";
-                    MessageBox.Show("Cannot view future dates", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
-                    DashboardCalendar.SelectedDate = DateTime.Today;
-                }
-            }
+            _selectedDate = date;
+            UpdateSelectedDateDisplay();
+            LoadDashboardData();
         }
 
-        private async void LoadHistoricalData(DateTime date)
+        private void UpdateSelectedDateDisplay()
         {
-            try
+            if (_selectedDate.Date == DateTime.Today)
             {
-                if (_apiService == null) return;
-                
-                var data = await _apiService.GetHistoricalDataAsync(date.ToString("yyyy-MM-dd"));
-                if (data != null)
-                {
-                    // Convert to TodayResponse format
-                    var response = new TodayResponse
-                    {
-                        Apps = data.Apps,
-                        TotalTime = data.TotalTime,
-                        Date = data.Date
-                    };
-                    UpdateDashboard(response);
-                }
-                else
-                {
-                    ShowEmptyState();
-                }
+                SelectedDateText.Text = "Today";
             }
-            catch (Exception ex)
+            else if (_selectedDate.Date == DateTime.Today.AddDays(-1))
             {
-                Console.WriteLine($"Error loading historical data: {ex.Message}");
-                ShowEmptyState();
+                SelectedDateText.Text = "Yesterday";
+            }
+            else
+            {
+                SelectedDateText.Text = _selectedDate.ToString("MMM dd, yyyy");
             }
         }
 
@@ -103,12 +67,39 @@ namespace TimeTrackerWPF.Views.Pages
         {
             try
             {
-                if (_apiService == null) return;
-
-                var data = await _apiService.GetTodayDataAsync();
-                if (data != null)
+                UpdateSelectedDateDisplay();
+                
+                // Always prioritize local storage data
+                var localData = await _localStorage.LoadDailyDataAsync(_selectedDate);
+                
+                if (localData != null && localData.Apps.Count > 0)
                 {
-                    UpdateDashboard(data);
+                    // Convert local storage format to TodayResponse format
+                    var response = new TodayResponse
+                    {
+                        Apps = localData.Apps.Select(a => new AppTimeData
+                        {
+                            AppName = a.ProcessName,
+                            TimeSeconds = a.TimeSpentSeconds,
+                            Percentage = a.Percentage
+                        }).ToList(),
+                        TotalTime = localData.TotalTimeTracked,
+                        Date = localData.Date.ToString("yyyy-MM-dd")
+                    };
+                    UpdateDashboard(response);
+                }
+                else if (_selectedDate.Date == DateTime.Today && _apiService != null)
+                {
+                    // Fall back to API only for today's data
+                    var data = await _apiService.GetTodayDataAsync();
+                    if (data != null)
+                    {
+                        UpdateDashboard(data);
+                    }
+                    else
+                    {
+                        ShowEmptyState();
+                    }
                 }
                 else
                 {
@@ -183,6 +174,14 @@ namespace TimeTrackerWPF.Views.Pages
                     MostUsedAppText.Text = topApp.AppName;
                     TimeSpan topTime = TimeSpan.FromSeconds(topApp.TimeSeconds);
                     MostUsedAppTime.Text = $"{(int)topTime.TotalHours}h {topTime.Minutes}m ({topApp.Percentage:F1}%)";
+
+                    // Update most productive app (from Development or Productivity category)
+                    var productiveApp = sortedApps.FirstOrDefault(a => 
+                    {
+                        var category = GetAppCategory(a.AppName);
+                        return category == "Development" || category == "Productivity";
+                    });
+                    ProductiveApp.Text = productiveApp?.AppName ?? topApp.AppName;
 
                     // Update chart
                     UpdateChart(sortedApps.Take(6).ToList());
@@ -267,6 +266,7 @@ namespace TimeTrackerWPF.Views.Pages
             TotalTimeText.Text = "0h 0m";
             TotalTimeSeconds.Text = "0 seconds tracked";
             SessionDuration.Text = "0h 0m";
+            ProductiveApp.Text = "N/A";
             CurrentActiveApp.Text = "No app detected";
             CurrentActiveWindow.Text = "Waiting...";
             
@@ -275,7 +275,9 @@ namespace TimeTrackerWPF.Views.Pages
             ApplicationsDataGrid.Visibility = Visibility.Collapsed;
             TimeDistributionChart.Visibility = Visibility.Collapsed;
             
-            TableSubtext.Text = "Waiting for tracking data...";
+            TableSubtext.Text = _selectedDate.Date == DateTime.Today 
+                ? "Waiting for tracking data..." 
+                : "No data available for this date";
         }
 
         private void OnActivityChanged(object? sender, ActivityChangedEventArgs e)

@@ -510,6 +510,7 @@ namespace TimeTrackerWPF.Services
     {
         public bool StartWithWindows { get; set; } = false;
         public bool MinimizeToTray { get; set; } = true;
+        public bool DarkMode { get; set; } = false;
         public bool TrackIdleTime { get; set; } = true;
         public int IdleTimeoutMinutes { get; set; } = 5;
         public int UpdateIntervalSeconds { get; set; } = 1;

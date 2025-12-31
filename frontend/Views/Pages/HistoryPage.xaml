@@ -24,10 +24,10 @@
 
         <!-- Date List -->
         <Border Grid.Column="0" 
-                Background="White"
+                Background="{DynamicResource BackgroundPrimary}"
                 CornerRadius="12"
                 BorderThickness="1"
-                BorderBrush="{StaticResource BorderLight}"
+                BorderBrush="{DynamicResource BorderLight}"
                 Margin="0,0,20,0">
             <Grid>
                 <Grid.RowDefinitions>
@@ -35,8 +35,8 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Padding="20" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderLight}">
-                    <TextBlock Text="Select Date" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
+                <Border Grid.Row="0" Padding="20" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderLight}">
+                    <TextBlock Text="Select Date" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                 </Border>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -53,16 +53,16 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Grid.Column="0" Width="40" Height="40" Background="{StaticResource BackgroundSecondary}" CornerRadius="8" Margin="0,0,12,0">
+                                        <Border Grid.Column="0" Width="40" Height="40" Background="{DynamicResource BackgroundSecondary}" CornerRadius="8" Margin="0,0,12,0">
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                <TextBlock Text="{Binding DayNumber}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="{Binding MonthShort}" FontSize="9" Foreground="{StaticResource TextTertiary}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding DayNumber}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="{Binding MonthShort}" FontSize="9" Foreground="{DynamicResource TextTertiary}" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding DayName}" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextPrimary}"/>
-                                            <TextBlock Text="{Binding TotalTime}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding DayName}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}"/>
+                                            <TextBlock Text="{Binding TotalTime}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -73,18 +73,18 @@
 
                 <!-- Empty State -->
                 <StackPanel x:Name="NoHistoryState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                    <materialDesign:PackIcon Kind="CalendarBlank" Width="40" Height="40" Foreground="{StaticResource BorderMedium}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="No history yet" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                    <materialDesign:PackIcon Kind="CalendarBlank" Width="40" Height="40" Foreground="{DynamicResource BorderMedium}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="No history yet" FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,12,0,0" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Selected Day Details -->
         <Border Grid.Column="1" 
-                Background="White"
+                Background="{DynamicResource BackgroundPrimary}"
                 CornerRadius="12"
                 BorderThickness="1"
-                BorderBrush="{StaticResource BorderLight}"
+                BorderBrush="{DynamicResource BorderLight}"
                 Padding="24">
             <Grid>
                 <Grid.RowDefinitions>
@@ -95,28 +95,28 @@
 
                 <!-- Header -->
                 <StackPanel Grid.Row="0" Margin="0,0,0,24">
-                    <TextBlock x:Name="SelectedDateTitle" Text="Select a date" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
-                    <TextBlock x:Name="SelectedDateSubtitle" Text="Choose a date from the list to view details" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="SelectedDateTitle" Text="Select a date" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                    <TextBlock x:Name="SelectedDateSubtitle" Text="Choose a date from the list to view details" FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0"/>
                 </StackPanel>
 
                 <!-- Stats Row -->
                 <UniformGrid Grid.Row="1" Rows="1" Columns="3" Margin="0,0,0,24">
-                    <Border Background="{StaticResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="0,0,8,0">
+                    <Border Background="{DynamicResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="0,0,8,0">
                         <StackPanel>
-                            <TextBlock Text="Total Time" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
-                            <TextBlock x:Name="HistoryTotalTime" Text="0h 0m" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
+                            <TextBlock Text="Total Time" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock x:Name="HistoryTotalTime" Text="0h 0m" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{StaticResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="4,0">
+                    <Border Background="{DynamicResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="4,0">
                         <StackPanel>
-                            <TextBlock Text="Applications" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
-                            <TextBlock x:Name="HistoryAppCount" Text="0" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
+                            <TextBlock Text="Applications" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock x:Name="HistoryAppCount" Text="0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{StaticResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="8,0,0,0">
+                    <Border Background="{DynamicResource BackgroundSecondary}" CornerRadius="10" Padding="16" Margin="8,0,0,0">
                         <StackPanel>
-                            <TextBlock Text="Top App" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
-                            <TextBlock x:Name="HistoryTopApp" Text="N/A" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Top App" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock x:Name="HistoryTopApp" Text="N/A" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
@@ -126,7 +126,7 @@
                     <ItemsControl x:Name="HistoryAppsList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderLight}" Padding="0,12">
+                                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderLight}" Padding="0,12">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
@@ -134,18 +134,18 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Grid.Column="0" Width="40" Height="40" Background="{StaticResource AccentLight}" CornerRadius="10" Margin="0,0,16,0">
+                                        <Border Grid.Column="0" Width="40" Height="40" Background="{DynamicResource AccentLight}" CornerRadius="10" Margin="0,0,16,0">
                                             <TextBlock Text="{Binding AppIcon}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding AppName}" FontWeight="Medium" Foreground="{StaticResource TextPrimary}"/>
-                                            <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" Background="#E5E7EB" Foreground="{StaticResource AccentPrimary}" BorderThickness="0" Margin="0,8,0,0" Width="200" HorizontalAlignment="Left"/>
+                                            <TextBlock Text="{Binding AppName}" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}"/>
+                                            <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="4" Background="#E5E7EB" Foreground="{DynamicResource AccentPrimary}" BorderThickness="0" Margin="0,8,0,0" Width="200" HorizontalAlignment="Left"/>
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding TimeFormatted}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right"/>
-                                            <TextBlock Text="{Binding PercentageFormatted}" FontSize="11" Foreground="{StaticResource AccentPrimary}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding TimeFormatted}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Right"/>
+                                            <TextBlock Text="{Binding PercentageFormatted}" FontSize="11" Foreground="{DynamicResource AccentPrimary}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -156,10 +156,13 @@
 
                 <!-- Select Date Message -->
                 <StackPanel x:Name="SelectDateMessage" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <materialDesign:PackIcon Kind="CalendarClock" Width="56" Height="56" Foreground="{StaticResource BorderMedium}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Select a date to view history" FontSize="14" Foreground="{StaticResource TextSecondary}" Margin="0,16,0,0" HorizontalAlignment="Center"/>
+                    <materialDesign:PackIcon Kind="CalendarClock" Width="56" Height="56" Foreground="{DynamicResource BorderMedium}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Select a date to view history" FontSize="14" Foreground="{DynamicResource TextSecondary}" Margin="0,16,0,0" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
     </Grid>
 </Page>
+
+
+

@@ -15,18 +15,32 @@ namespace TimeTrackerWPF.Views
     public partial class MainWindow : Window
     {
         private readonly ApiService _apiService;
+        private readonly LocalStorageService _localStorage;
         private readonly DispatcherTimer _connectionCheckTimer;
         private readonly DispatcherTimer _activityUpdateTimer;
         private bool _isPaused = false;
         private bool _isConnected = false;
         private bool _isSidebarExpanded = true;
         private Button? _activeNavButton = null;
+        private DateTime _selectedDate = DateTime.Today;
+
+        public DateTime SelectedDate
+        {
+            get => _selectedDate;
+            set
+            {
+                _selectedDate = value;
+                UpdateDateDisplay();
+                OnSelectedDateChanged();
+            }
+        }
 
         public MainWindow()
         {
             InitializeComponent();
 
             _apiService = App.ApiService ?? new ApiService();
+            _localStorage = LocalStorageService.Instance;
             
             // Setup event handlers
             _apiService.ActivityChanged += OnActivityChanged;
@@ -55,16 +69,74 @@ namespace TimeTrackerWPF.Views
             _activeNavButton = BtnDashboard;
             
             // Update date
-            TodayDate.Text = DateTime.Now.ToString("MMMM dd, yyyy");
+            _selectedDate = DateTime.Today;
+            UpdateDateDisplay();
+            TopBarCalendar.SelectedDate = DateTime.Today;
             
             // Initialize - load Dashboard page
             Loaded += async (s, e) =>
             {
                 await InitializeAsync();
+                await LoadSettingsAsync();
                 var dashboardPage = new DashboardPage();
                 dashboardPage.SetApiService(_apiService);
+                dashboardPage.SetSelectedDate(_selectedDate);
                 NavigateTo(dashboardPage);
             };
+        }
+
+        private void UpdateDateDisplay()
+        {
+            if (_selectedDate.Date == DateTime.Today)
+            {
+                TodayDate.Text = $"Today, {_selectedDate:MMMM dd}";
+            }
+            else if (_selectedDate.Date == DateTime.Today.AddDays(-1))
+            {
+                TodayDate.Text = $"Yesterday, {_selectedDate:MMMM dd}";
+            }
+            else
+            {
+                TodayDate.Text = _selectedDate.ToString("MMMM dd, yyyy");
+            }
+        }
+
+        private void OnSelectedDateChanged()
+        {
+            // Update the current page with the new date
+            if (MainFrame.Content is DashboardPage dashboardPage)
+            {
+                dashboardPage.SetSelectedDate(_selectedDate);
+            }
+        }
+
+        private void TopBarCalendar_SelectedDatesChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (TopBarCalendar.SelectedDate.HasValue)
+            {
+                var newDate = TopBarCalendar.SelectedDate.Value;
+                if (newDate > DateTime.Today)
+                {
+                    MessageBox.Show("Cannot select future dates.", "Invalid Date", MessageBoxButton.OK, MessageBoxImage.Information);
+                    TopBarCalendar.SelectedDate = DateTime.Today;
+                    return;
+                }
+                SelectedDate = newDate;
+                CalendarPopup.IsOpen = false;
+            }
+        }
+
+        private async Task LoadSettingsAsync()
+        {
+            try
+            {
+                var settings = await _localStorage.LoadSettingsAsync();
+                // Apply settings (e.g., minimize to tray behavior is handled by App.xaml.cs)
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading settings: {ex.Message}");
+            }
         }
 
         private async Task InitializeAsync()
@@ -81,6 +153,16 @@ namespace TimeTrackerWPF.Views
 
         private void BtnToggleSidebar_Click(object sender, RoutedEventArgs e)
         {
+            ToggleSidebar();
+        }
+
+        private void AppIconButton_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleSidebar();
+        }
+
+        private void ToggleSidebar()
+        {
             _isSidebarExpanded = !_isSidebarExpanded;
             
             var storyboard = _isSidebarExpanded 
@@ -91,9 +173,6 @@ namespace TimeTrackerWPF.Views
             
             // Toggle visibility of text elements
             UpdateSidebarVisibility(_isSidebarExpanded);
-            
-            // Update toggle icon
-            ToggleIcon.Kind = _isSidebarExpanded ? PackIconKind.MenuOpen : PackIconKind.Menu;
         }
 
         private void UpdateSidebarVisibility(bool expanded)
@@ -113,10 +192,36 @@ namespace TimeTrackerWPF.Views
             ConnectionInfo.Visibility = visibility;
             PauseResumeText.Visibility = visibility;
             
-            // Toggle between icon-only and full header
+            // Toggle button visibility
             BtnToggleSidebar.Visibility = visibility;
-            AppIconBorder.Visibility = visibility;
-            BtnToggleSidebarIcon.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+            
+            // Update icon in app button
+            var appIconText = FindVisualChild<TextBlock>(AppIconButton, "AppIconText");
+            var appIconMenu = FindVisualChild<PackIcon>(AppIconButton, "AppIconMenu");
+            
+            if (appIconText != null && appIconMenu != null)
+            {
+                appIconText.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+                appIconMenu.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+            }
+            
+            // Update tooltip
+            AppIconButton.ToolTip = expanded ? "Click to collapse sidebar" : "Click to expand sidebar";
+        }
+        
+        private T? FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T element && element.Name == name)
+                    return element;
+                    
+                var result = FindVisualChild<T>(child, name);
+                if (result != null)
+                    return result;
+            }
+            return null;
         }
 
         #endregion

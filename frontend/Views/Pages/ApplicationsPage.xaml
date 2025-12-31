@@ -19,7 +19,7 @@
                 <Setter Property="CornerRadius" Value="12"/>
                 <Setter Property="Padding" Value="16"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="BorderBrush" Value="{StaticResource BorderLight}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderLight}"/>
                 <Setter Property="Cursor" Value="Hand"/>
             </Style>
         </ResourceDictionary>
@@ -43,13 +43,13 @@
                 <TextBlock x:Name="TotalAppsText"
                            Text="0 Applications Tracked"
                            FontSize="14"
-                           Foreground="{StaticResource TextSecondary}"/>
+                           Foreground="{DynamicResource TextSecondary}"/>
             </StackPanel>
 
             <!-- Search Box -->
             <Border Grid.Column="1" 
-                    Background="White"
-                    BorderBrush="{StaticResource BorderMedium}"
+                    Background="{DynamicResource BackgroundPrimary}"
+                    BorderBrush="{DynamicResource BorderMedium}"
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="12,8"
@@ -62,7 +62,7 @@
                     <materialDesign:PackIcon Kind="Magnify" 
                                              Grid.Column="0"
                                              Width="18" Height="18"
-                                             Foreground="{StaticResource TextTertiary}"
+                                             Foreground="{DynamicResource TextTertiary}"
                                              VerticalAlignment="Center"/>
                     <TextBox x:Name="SearchBox"
                              Grid.Column="1"
@@ -74,7 +74,7 @@
                              TextChanged="SearchBox_TextChanged">
                         <TextBox.Style>
                             <Style TargetType="TextBox">
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                             </Style>
                         </TextBox.Style>
                     </TextBox>
@@ -86,7 +86,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
             <TextBlock Text="Sort by:" 
                        FontSize="12" 
-                       Foreground="{StaticResource TextSecondary}"
+                       Foreground="{DynamicResource TextSecondary}"
                        VerticalAlignment="Center"
                        Margin="0,0,12,0"/>
             <RadioButton x:Name="SortByTime" 
@@ -116,7 +116,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource AppCard}" 
+                        <Border Style="{DynamicResource AppCard}" 
                                 Width="280" 
                                 Margin="0,0,16,16"
                                 MouseEnter="AppCard_MouseEnter"
@@ -131,7 +131,7 @@
                                 <!-- App Header -->
                                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
                                     <Border Width="44" Height="44"
-                                            Background="{StaticResource AccentLight}"
+                                            Background="{DynamicResource AccentLight}"
                                             CornerRadius="10">
                                         <TextBlock Text="{Binding AppIcon}"
                                                    FontSize="20"
@@ -142,12 +142,12 @@
                                         <TextBlock Text="{Binding AppName}"
                                                    FontSize="14"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimary}"
+                                                   Foreground="{DynamicResource TextPrimary}"
                                                    TextTrimming="CharacterEllipsis"
                                                    MaxWidth="180"/>
                                         <TextBlock Text="{Binding AppCategory}"
                                                    FontSize="11"
-                                                   Foreground="{StaticResource TextTertiary}"
+                                                   Foreground="{DynamicResource TextTertiary}"
                                                    Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
@@ -162,15 +162,15 @@
                                                Text="{Binding TimeFormatted}"
                                                FontSize="20"
                                                FontWeight="Bold"
-                                               Foreground="{StaticResource TextPrimary}"/>
+                                               Foreground="{DynamicResource TextPrimary}"/>
                                     <Border Grid.Column="1"
-                                            Background="{StaticResource AccentLight}"
+                                            Background="{DynamicResource AccentLight}"
                                             CornerRadius="4"
                                             Padding="8,4">
                                         <TextBlock Text="{Binding PercentageFormatted}"
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{StaticResource AccentPrimary}"/>
+                                                   Foreground="{DynamicResource AccentPrimary}"/>
                                     </Border>
                                 </Grid>
 
@@ -180,7 +180,7 @@
                                                  Maximum="100"
                                                  Height="6"
                                                  Background="#E5E7EB"
-                                                 Foreground="{StaticResource AccentPrimary}"
+                                                 Foreground="{DynamicResource AccentPrimary}"
                                                  BorderThickness="0"/>
                                 </Grid>
                             </Grid>
@@ -198,19 +198,22 @@
                     Visibility="Collapsed">
             <materialDesign:PackIcon Kind="AppsBox"
                                      Width="64" Height="64"
-                                     Foreground="{StaticResource BorderMedium}"
+                                     Foreground="{DynamicResource BorderMedium}"
                                      HorizontalAlignment="Center"/>
             <TextBlock Text="No applications tracked yet"
                        FontSize="16"
                        FontWeight="Medium"
-                       Foreground="{StaticResource TextSecondary}"
+                       Foreground="{DynamicResource TextSecondary}"
                        Margin="0,16,0,0"
                        HorizontalAlignment="Center"/>
             <TextBlock Text="Start using applications to see them here"
                        FontSize="13"
-                       Foreground="{StaticResource TextTertiary}"
+                       Foreground="{DynamicResource TextTertiary}"
                        Margin="0,6,0,0"
                        HorizontalAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Page>
+
+
+

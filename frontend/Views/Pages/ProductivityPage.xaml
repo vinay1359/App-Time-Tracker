@@ -26,10 +26,10 @@
 
             <!-- Productivity Score -->
             <Border Grid.Row="0" 
-                    Background="White"
+                    Background="{DynamicResource BackgroundPrimary}"
                     CornerRadius="12"
                     BorderThickness="1"
-                    BorderBrush="{StaticResource BorderLight}"
+                    BorderBrush="{DynamicResource BorderLight}"
                     Padding="24"
                     Margin="0,0,0,20">
                 <Grid>
@@ -41,16 +41,16 @@
                     <!-- Score Circle -->
                     <Grid Grid.Column="0" Width="120" Height="120" Margin="0,0,32,0">
                         <Ellipse Stroke="#E5E7EB" StrokeThickness="8"/>
-                        <Ellipse x:Name="ScoreArc" Stroke="{StaticResource AccentPrimary}" StrokeThickness="8" StrokeDashArray="2.51 100"/>
+                        <Ellipse x:Name="ScoreArc" Stroke="{DynamicResource AccentPrimary}" StrokeThickness="8" StrokeDashArray="2.51 100"/>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock x:Name="ScoreText" Text="0%" FontSize="28" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Score" FontSize="11" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="ScoreText" Text="0%" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Score" FontSize="11" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Grid>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="Today's Productivity Score" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
-                        <TextBlock x:Name="ProductivityMessage" Text="Start tracking to see your productivity score" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                        <TextBlock Text="Today's Productivity Score" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock x:Name="ProductivityMessage" Text="Start tracking to see your productivity score" FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,8,0,16" TextWrapping="Wrap"/>
                         
                         <StackPanel Orientation="Horizontal">
                             <Border Background="#D1FAE5" CornerRadius="4" Padding="8,4" Margin="0,0,8,0">
@@ -78,15 +78,15 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Productive Apps -->
-                <Border Grid.Column="0" Background="White" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource BorderLight}" Padding="20" Margin="0,0,10,0">
+                <Border Grid.Column="0" Background="{DynamicResource BackgroundPrimary}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderLight}" Padding="20" Margin="0,0,10,0">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                             <Border Width="32" Height="32" Background="#D1FAE5" CornerRadius="8" Margin="0,0,12,0">
                                 <materialDesign:PackIcon Kind="CheckCircle" Width="18" Height="18" Foreground="#10B981" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Productive" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
-                                <TextBlock x:Name="ProductiveAppsCount" Text="0 apps" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                                <TextBlock Text="Productive" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock x:Name="ProductiveAppsCount" Text="0 apps" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                             </StackPanel>
                         </StackPanel>
                         <ItemsControl x:Name="ProductiveAppsList"/>
@@ -94,15 +94,15 @@
                 </Border>
 
                 <!-- Distracting Apps -->
-                <Border Grid.Column="1" Background="White" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource BorderLight}" Padding="20" Margin="10,0,0,0">
+                <Border Grid.Column="1" Background="{DynamicResource BackgroundPrimary}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderLight}" Padding="20" Margin="10,0,0,0">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                             <Border Width="32" Height="32" Background="#FEE2E2" CornerRadius="8" Margin="0,0,12,0">
                                 <materialDesign:PackIcon Kind="AlertCircle" Width="18" Height="18" Foreground="#EF4444" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Distracting" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
-                                <TextBlock x:Name="DistractingAppsCount" Text="0 apps" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                                <TextBlock Text="Distracting" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                                <TextBlock x:Name="DistractingAppsCount" Text="0 apps" FontSize="11" Foreground="{DynamicResource TextSecondary}"/>
                             </StackPanel>
                         </StackPanel>
                         <ItemsControl x:Name="DistractingAppsList"/>
@@ -112,21 +112,24 @@
 
             <!-- Tips Section -->
             <Border Grid.Row="2" 
-                    Background="{StaticResource AccentLight}"
+                    Background="{DynamicResource AccentLight}"
                     CornerRadius="12"
                     Padding="24">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <materialDesign:PackIcon Kind="LightbulbOn" Width="20" Height="20" Foreground="{StaticResource AccentPrimary}" VerticalAlignment="Center"/>
-                        <TextBlock Text="Productivity Tips" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Margin="8,0,0,0"/>
+                        <materialDesign:PackIcon Kind="LightbulbOn" Width="20" Height="20" Foreground="{DynamicResource AccentPrimary}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Productivity Tips" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="8,0,0,0"/>
                     </StackPanel>
                     <TextBlock x:Name="ProductivityTip" 
                                Text="Track your application usage to receive personalized productivity insights and recommendations."
                                FontSize="13"
-                               Foreground="{StaticResource TextSecondary}"
+                               Foreground="{DynamicResource TextSecondary}"
                                TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
         </Grid>
     </ScrollViewer>
 </Page>
+
+
+
