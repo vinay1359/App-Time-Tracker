@@ -243,6 +243,25 @@ async def get_today_data():
         current_window=current_window
     )
 
+@app.get("/api/today/full")
+async def get_today_full_data():
+    """Get today's full structured data (new format)"""
+    data = data_manager.load_data()
+    
+    if not data:
+        # Return empty structure if no data yet
+        return {
+            "Date": datetime.now().date().isoformat(),
+            "TotalTimeTracked": 0,
+            "TotalTimeSeconds": 0,
+            "Apps": [],
+            "Timeline": [],
+            "TimelineEntries": [],
+            "LastUpdated": datetime.now().isoformat()
+        }
+    
+    return data
+
 @app.get("/api/history/dates")
 async def get_history_dates():
     """Get all dates with tracking data"""
@@ -252,23 +271,42 @@ async def get_history_dates():
 @app.get("/api/history/{date}", response_model=HistoricalDataResponse)
 async def get_historical_data(date: str):
     """Get tracking data for specific date"""
-    app_times = data_manager.get_date_data(date)
+    # Load full structured data from file
+    data = data_manager.load_data(date)
     
-    if not app_times:
+    if not data or "Apps" not in data:
         return HistoricalDataResponse(
             date=date,
             apps=[],
             total_time=0
         )
     
+    # Convert structured data to API format
+    app_times = {}
+    for app in data["Apps"]:
+        app_times[app["ProcessName"]] = app["TimeSpentSeconds"]
+    
     apps = calculate_app_percentages(app_times)
-    total_time = sum(app_times.values())
+    total_time = data.get("TotalTimeSeconds", sum(app_times.values()))
     
     return HistoricalDataResponse(
         date=date,
         apps=apps,
         total_time=round(total_time, 2)
     )
+
+@app.get("/api/date/{date}")
+async def get_date_full_data(date: str):
+    """Get full structured data for specific date (new format)"""
+    data = data_manager.load_data(date)
+    
+    if not data:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "No data found for this date"}
+        )
+    
+    return JSONResponse(content=data)
 
 @app.websocket("/ws/updates")
 async def websocket_endpoint(websocket: WebSocket):

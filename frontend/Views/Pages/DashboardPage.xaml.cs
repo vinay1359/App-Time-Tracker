@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -69,41 +70,46 @@ namespace TimeTrackerWPF.Views.Pages
             {
                 UpdateSelectedDateDisplay();
                 
-                // Always prioritize local storage data
-                var localData = await _localStorage.LoadDailyDataAsync(_selectedDate);
-                
-                if (localData != null && localData.Apps.Count > 0)
+                // For today's data, prioritize API (real-time) over local storage
+                if (_selectedDate.Date == DateTime.Today && _apiService != null)
                 {
-                    // Convert local storage format to TodayResponse format
-                    var response = new TodayResponse
-                    {
-                        Apps = localData.Apps.Select(a => new AppTimeData
-                        {
-                            AppName = a.ProcessName,
-                            TimeSeconds = a.TimeSpentSeconds,
-                            Percentage = a.Percentage
-                        }).ToList(),
-                        TotalTime = localData.TotalTimeTracked,
-                        Date = localData.Date.ToString("yyyy-MM-dd")
-                    };
-                    UpdateDashboard(response);
-                }
-                else if (_selectedDate.Date == DateTime.Today && _apiService != null)
-                {
-                    // Fall back to API only for today's data
+                    // Get fresh data from API for today
                     var data = await _apiService.GetTodayDataAsync();
-                    if (data != null)
+                    if (data != null && data.Apps != null && data.Apps.Count > 0)
                     {
                         UpdateDashboard(data);
+                        
+                        // Also save to local storage for backup
+                        await _localStorage.SaveToLocalStorageAsync(data);
+                    }
+                    else
+                    {
+                        // No API data, try local storage as fallback
+                        var localData = await _localStorage.LoadDailyDataAsync(_selectedDate);
+                        if (localData != null && localData.Apps.Count > 0)
+                        {
+                            var response = DashboardPageExtensions.ConvertLocalDataToResponse(localData);
+                            UpdateDashboard(response);
+                        }
+                        else
+                        {
+                            ShowEmptyState();
+                        }
+                    }
+                }
+                else
+                {
+                    // For historical dates, use local storage
+                    var localData = await _localStorage.LoadDailyDataAsync(_selectedDate);
+                    if (localData != null && localData.Apps.Count > 0)
+                    {
+                        var response = DashboardPageExtensions.ConvertLocalDataToResponse(localData);
+                        UpdateDashboard(response);
                     }
                     else
                     {
                         ShowEmptyState();
                     }
-                }
-                else
-                {
-                    ShowEmptyState();
                 }
             }
             catch (Exception ex)
@@ -468,5 +474,68 @@ namespace TimeTrackerWPF.Views.Pages
         }
 
         public string PercentageFormatted => $"{Percentage:F1}%";
+    }
+    
+    // Helper extension methods for DashboardPage
+    public static class DashboardPageExtensions
+    {
+        public static TodayResponse ConvertLocalDataToResponse(DailyTrackingData localData)
+        {
+            return new TodayResponse
+            {
+                Apps = localData.Apps.Select(a => new AppTimeData
+                {
+                    AppName = a.ProcessName,
+                    TimeSeconds = a.TimeSpentSeconds,
+                    Percentage = a.Percentage
+                }).ToList(),
+                TotalTime = localData.TotalTimeTracked,
+                Date = localData.Date.ToString("yyyy-MM-dd")
+            };
+        }
+        
+        public static async Task SaveToLocalStorageAsync(this LocalStorageService localStorage, TodayResponse response)
+        {
+            try
+            {
+                var data = new DailyTrackingData
+                {
+                    Date = DateTime.Parse(response.Date),
+                    TotalTimeTracked = response.TotalTime,
+                    LastUpdated = DateTime.Now,
+                    Apps = response.Apps.Select(a => new AppTrackingEntry
+                    {
+                        ProcessName = a.AppName,
+                        TimeSpentSeconds = a.TimeSeconds,
+                        Percentage = a.Percentage,
+                        Category = GetCategoryFromName(a.AppName),
+                        LastActiveTime = DateTime.Now
+                    }).ToList(),
+                    Timeline = new List<TimelineEntry>()
+                };
+                
+                await localStorage.SaveDailyDataAsync(DateTime.Today, data);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error saving to local storage: {ex.Message}");
+            }
+        }
+        
+        private static string GetCategoryFromName(string appName)
+        {
+            var lower = appName.ToLower();
+            if (lower.Contains("code") || lower.Contains("visual studio") || lower.Contains("terminal") || lower.Contains("git"))
+                return "Development";
+            if (lower.Contains("chrome") || lower.Contains("edge") || lower.Contains("firefox"))
+                return "Browser";
+            if (lower.Contains("discord") || lower.Contains("slack") || lower.Contains("teams") || lower.Contains("outlook"))
+                return "Communication";
+            if (lower.Contains("spotify") || lower.Contains("youtube") || lower.Contains("netflix"))
+                return "Entertainment";
+            if (lower.Contains("word") || lower.Contains("excel") || lower.Contains("notion"))
+                return "Productivity";
+            return "Other";
+        }
     }
 }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using System.Globalization;
 
 namespace TimeTrackerWPF.Services
 {
@@ -95,6 +96,8 @@ namespace TimeTrackerWPF.Services
                 data = new DailyTrackingData
                 {
                     Date = today,
+                    TotalTimeTracked = 0,
+                    LastUpdated = DateTime.Now,
                     Apps = new List<AppTrackingEntry>(),
                     Timeline = new List<TimelineEntry>()
                 };
@@ -376,6 +379,7 @@ namespace TimeTrackerWPF.Services
     public class DailyTrackingData
     {
         [JsonPropertyName("Date")]
+        [JsonConverter(typeof(DateOnlyJsonConverter))]
         public DateTime Date { get; set; }
         
         [JsonPropertyName("TotalTimeTracked")]
@@ -523,6 +527,46 @@ namespace TimeTrackerWPF.Services
         public DateTime ExportDate { get; set; }
         public AppSettings Settings { get; set; } = new();
         public List<DailyTrackingData> DailyData { get; set; } = new();
+    }
+
+    #endregion
+
+    #region Custom JSON Converters
+
+    /// <summary>
+    /// Custom JSON converter to serialize DateTime as ISO date string (YYYY-MM-DD)
+    /// </summary>
+    public class DateOnlyJsonConverter : JsonConverter<DateTime>
+    {
+        private const string DateFormat = "yyyy-MM-dd";
+
+        public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var dateString = reader.GetString();
+            if (string.IsNullOrEmpty(dateString))
+                return DateTime.MinValue;
+
+            // Try parsing ISO date format first
+            if (DateTime.TryParseExact(dateString, DateFormat, CultureInfo.InvariantCulture, 
+                DateTimeStyles.None, out var date))
+            {
+                return date.Date;
+            }
+
+            // Fallback to standard parsing (handles datetime with time)
+            if (DateTime.TryParse(dateString, out var fallbackDate))
+            {
+                return fallbackDate.Date;
+            }
+
+            return DateTime.MinValue;
+        }
+
+        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
+        {
+            // Write date only in ISO format (YYYY-MM-DD)
+            writer.WriteStringValue(value.ToString(DateFormat, CultureInfo.InvariantCulture));
+        }
     }
 
     #endregion
