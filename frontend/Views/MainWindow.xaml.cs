@@ -78,6 +78,13 @@ namespace TimeTrackerWPF.Views
             {
                 await InitializeAsync();
                 await LoadSettingsAsync();
+                
+                // Force date display update after UI is fully loaded
+                Dispatcher.InvokeAsync(() => 
+                {
+                    UpdateDateDisplay();
+                }, System.Windows.Threading.DispatcherPriority.Loaded);
+                
                 var dashboardPage = new DashboardPage();
                 dashboardPage.SetApiService(_apiService);
                 dashboardPage.SetSelectedDate(_selectedDate);
@@ -87,18 +94,46 @@ namespace TimeTrackerWPF.Views
 
         private void UpdateDateDisplay()
         {
-            if (_selectedDate.Date == DateTime.Today)
+            // Apply the template first to ensure all elements are loaded
+            var dateButton = FindName("DateButton") as Button;
+            if (dateButton != null)
             {
-                TodayDate.Text = $"Today, {_selectedDate:MMMM dd}";
+                dateButton.ApplyTemplate();
+                
+                // Update the day number in the calendar icon
+                if (dateButton.Template?.FindName("DateDay", dateButton) is TextBlock dateDayText)
+                {
+                    dateDayText.Text = _selectedDate.Day.ToString("00");
+                }
+                
+                // Update the month and year
+                if (dateButton.Template?.FindName("DateMonthYear", dateButton) is TextBlock dateMonthYearText)
+                {
+                    dateMonthYearText.Text = _selectedDate.ToString("MMMM yyyy");
+                }
+                
+                // Update the label (Today/Yesterday/Date)
+                if (dateButton.Template?.FindName("DateLabel", dateButton) is TextBlock dateLabelText)
+                {
+                    if (_selectedDate.Date == DateTime.Today)
+                    {
+                        dateLabelText.Text = "Today";
+                    }
+                    else if (_selectedDate.Date == DateTime.Today.AddDays(-1))
+                    {
+                        dateLabelText.Text = "Yesterday";
+                    }
+                    else
+                    {
+                        dateLabelText.Text = _selectedDate.ToString("dddd");
+                    }
+                }
             }
-            else if (_selectedDate.Date == DateTime.Today.AddDays(-1))
-            {
-                TodayDate.Text = $"Yesterday, {_selectedDate:MMMM dd}";
-            }
-            else
-            {
-                TodayDate.Text = _selectedDate.ToString("MMMM dd, yyyy");
-            }
+        }
+        
+        private void DateButton_Click(object sender, RoutedEventArgs e)
+        {
+            CalendarPopup.IsOpen = !CalendarPopup.IsOpen;
         }
 
         private void OnSelectedDateChanged()

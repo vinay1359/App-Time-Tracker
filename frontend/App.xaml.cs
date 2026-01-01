@@ -47,19 +47,34 @@ namespace TimeTrackerWPF
                 var theme = paletteHelper.GetTheme();
                 
                 // Set base theme using Material Design
-                if (isDark)
-                {
-                    theme.SetBaseTheme(Theme.Dark);
-                }
-                else
-                {
-                    theme.SetBaseTheme(Theme.Light);
-                }
-                
+                theme.SetBaseTheme(isDark ? Theme.Dark : Theme.Light);
                 paletteHelper.SetTheme(theme);
                 
                 // Update our custom colors
                 UpdateCustomColors(isDark);
+                
+                // Force complete UI refresh for all windows
+                Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (Window window in Application.Current.Windows)
+                    {
+                        // Force re-render of all elements
+                        window.InvalidateVisual();
+                        window.UpdateLayout();
+                        
+                        // Trigger style refresh by toggling theme
+                        var oldBg = window.Background;
+                        window.Background = null;
+                        window.Background = oldBg;
+                        
+                        // Force content refresh
+                        if (window.Content is FrameworkElement content)
+                        {
+                            content.InvalidateVisual();
+                            content.UpdateLayout();
+                        }
+                    }
+                }, System.Windows.Threading.DispatcherPriority.Render);
             }
             catch (System.Exception ex)
             {
@@ -72,41 +87,36 @@ namespace TimeTrackerWPF
             // Get the application resources
             var appResources = Application.Current.Resources;
             
-            // Find CustomStyles.xaml in merged dictionaries and update it
-            ResourceDictionary? customStyles = null;
+            // Create new brushes based on theme
+            var brushes = isDark ? GetDarkBrushes() : GetLightBrushes();
+            
+            // Update each resource key
+            foreach (var kvp in brushes)
+            {
+                // Remove old resource if exists
+                if (appResources.Contains(kvp.Key))
+                {
+                    appResources.Remove(kvp.Key);
+                }
+                // Add new resource
+                appResources.Add(kvp.Key, kvp.Value);
+            }
+            
+            // Also update in CustomStyles dictionary if it exists
             foreach (var dict in appResources.MergedDictionaries)
             {
                 if (dict.Source?.ToString().Contains("CustomStyles") == true)
                 {
-                    customStyles = dict;
+                    foreach (var kvp in brushes)
+                    {
+                        if (dict.Contains(kvp.Key))
+                        {
+                            dict.Remove(kvp.Key);
+                        }
+                        dict.Add(kvp.Key, kvp.Value);
+                    }
                     break;
                 }
-                // Also check nested merged dictionaries
-                foreach (var nestedDict in dict.MergedDictionaries)
-                {
-                    if (nestedDict.Source?.ToString().Contains("CustomStyles") == true)
-                    {
-                        customStyles = nestedDict;
-                        break;
-                    }
-                }
-            }
-
-            // Create new brushes based on theme
-            var brushes = isDark ? GetDarkBrushes() : GetLightBrushes();
-            
-            // Update resources - must update in the right dictionary
-            var targetDict = customStyles ?? appResources;
-            
-            foreach (var kvp in brushes)
-            {
-                targetDict[kvp.Key] = kvp.Value;
-            }
-            
-            // Also update at app level to ensure propagation
-            foreach (var kvp in brushes)
-            {
-                appResources[kvp.Key] = kvp.Value;
             }
         }
 
@@ -117,12 +127,18 @@ namespace TimeTrackerWPF
                 ["BackgroundPrimary"] = new SolidColorBrush(Color.FromRgb(30, 30, 30)),
                 ["BackgroundSecondary"] = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
                 ["BackgroundTertiary"] = new SolidColorBrush(Color.FromRgb(55, 55, 55)),
+                ["SidebarBackground"] = new SolidColorBrush(Color.FromRgb(15, 15, 15)),
+                ["SidebarBackgroundHover"] = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
                 ["TextPrimary"] = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
                 ["TextSecondary"] = new SolidColorBrush(Color.FromRgb(180, 180, 180)),
                 ["TextTertiary"] = new SolidColorBrush(Color.FromRgb(140, 140, 140)),
+                ["TextOnDark"] = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                ["TextOnDarkSecondary"] = new SolidColorBrush(Color.FromRgb(156, 163, 175)),
                 ["BorderLight"] = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
                 ["BorderMedium"] = new SolidColorBrush(Color.FromRgb(90, 90, 90)),
                 ["AccentLight"] = new SolidColorBrush(Color.FromRgb(30, 58, 95)),
+                ["AccentPrimary"] = new SolidColorBrush(Color.FromRgb(37, 99, 235)),
+                ["AccentPrimaryHover"] = new SolidColorBrush(Color.FromRgb(29, 78, 216)),
             };
         }
 
@@ -133,12 +149,18 @@ namespace TimeTrackerWPF
                 ["BackgroundPrimary"] = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
                 ["BackgroundSecondary"] = new SolidColorBrush(Color.FromRgb(248, 249, 250)),
                 ["BackgroundTertiary"] = new SolidColorBrush(Color.FromRgb(241, 243, 244)),
+                ["SidebarBackground"] = new SolidColorBrush(Color.FromRgb(15, 15, 15)),
+                ["SidebarBackgroundHover"] = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
                 ["TextPrimary"] = new SolidColorBrush(Color.FromRgb(26, 26, 26)),
                 ["TextSecondary"] = new SolidColorBrush(Color.FromRgb(95, 99, 104)),
                 ["TextTertiary"] = new SolidColorBrush(Color.FromRgb(154, 160, 166)),
+                ["TextOnDark"] = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                ["TextOnDarkSecondary"] = new SolidColorBrush(Color.FromRgb(156, 163, 175)),
                 ["BorderLight"] = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
                 ["BorderMedium"] = new SolidColorBrush(Color.FromRgb(209, 213, 219)),
                 ["AccentLight"] = new SolidColorBrush(Color.FromRgb(239, 246, 255)),
+                ["AccentPrimary"] = new SolidColorBrush(Color.FromRgb(37, 99, 235)),
+                ["AccentPrimaryHover"] = new SolidColorBrush(Color.FromRgb(29, 78, 216)),
             };
         }
 

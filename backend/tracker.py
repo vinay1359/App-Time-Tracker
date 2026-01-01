@@ -161,10 +161,12 @@ class DataManager:
             
             # Build final data structure
             data = {
-                "Date": self.current_date,
+                "Date": datetime.now().date().isoformat(),  # ISO format for date
                 "TotalTimeTracked": total_time,
+                "TotalTimeSeconds": total_time,  # Alias for compatibility
                 "Apps": apps,
                 "Timeline": existing_data.get("Timeline", []),
+                "TimelineEntries": existing_data.get("Timeline", []),  # Alias for compatibility
                 "LastUpdated": datetime.now().isoformat()
             }
             

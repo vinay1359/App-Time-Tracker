@@ -394,57 +394,72 @@
                         <StackPanel Grid.Column="1" 
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
-                            <!-- Today's Date with Calendar Popup -->
-                            <ToggleButton x:Name="DateToggleButton"
-                                          IsChecked="{Binding IsOpen, ElementName=CalendarPopup, Mode=TwoWay}"
-                                          Background="Transparent"
-                                          BorderThickness="0"
-                                          Cursor="Hand">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
+                            <!-- Today's Date with Calendar Popup - Beautiful Compact Design -->
+                            <Button x:Name="DateButton"
+                                    Background="{DynamicResource BackgroundTertiary}"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Click="DateButton_Click"
+                                    Height="40"
+                                    Padding="16,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
                                         <Border x:Name="DateBorder"
-                                                Background="{DynamicResource BackgroundTertiary}"
-                                                CornerRadius="8"
-                                                Padding="14,8">
-                                            <StackPanel Orientation="Horizontal">
-                                                <materialDesign:PackIcon Kind="CalendarToday" 
-                                                                         Width="16" Height="16"
-                                                                         Foreground="{DynamicResource AccentPrimary}"
-                                                                         VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="TodayDateInner"
-                                                           Text="{Binding Text, ElementName=TodayDate}"
-                                                           FontSize="13"
-                                                           FontWeight="Medium"
-                                                           Foreground="{DynamicResource TextPrimary}"
-                                                           Margin="8,0,0,0"
-                                                           VerticalAlignment="Center"/>
+                                                Background="{TemplateBinding Background}"
+                                                CornerRadius="10"
+                                                Padding="{TemplateBinding Padding}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Background="{DynamicResource AccentPrimary}"
+                                                        CornerRadius="6"
+                                                        Width="32" Height="32"
+                                                        Margin="0,0,12,0">
+                                                    <TextBlock x:Name="DateDay"
+                                                               Text="01"
+                                                               FontSize="14"
+                                                               FontWeight="Bold"
+                                                               Foreground="White"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock x:Name="DateMonthYear"
+                                                               Text="January 2026"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}"/>
+                                                    <TextBlock x:Name="DateLabel"
+                                                               Text="Today"
+                                                               FontSize="10"
+                                                               Foreground="{DynamicResource AccentPrimary}"
+                                                               Margin="0,2,0,0"/>
+                                                </StackPanel>
                                                 <materialDesign:PackIcon Kind="ChevronDown" 
-                                                                         Width="14" Height="14"
+                                                                         Width="16" Height="16"
                                                                          Foreground="{DynamicResource TextSecondary}"
                                                                          VerticalAlignment="Center"
-                                                                         Margin="6,0,0,0"/>
+                                                                         Margin="12,0,0,0"/>
                                             </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="DateBorder" Property="Background" Value="{DynamicResource BorderLight}"/>
                                             </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="DateBorder" Property="Background" Value="{DynamicResource BorderMedium}"/>
+                                            </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-                            
-                            <!-- Hidden TextBlock to store date text -->
-                            <TextBlock x:Name="TodayDate" Text="Today, December 31" Visibility="Collapsed"/>
+                                </Button.Template>
+                            </Button>
                             
                             <Popup x:Name="CalendarPopup"
-                                   PlacementTarget="{Binding ElementName=DateToggleButton}"
+                                   PlacementTarget="{Binding ElementName=DateButton}"
                                    Placement="Bottom"
                                    StaysOpen="False"
                                    AllowsTransparency="True"
                                    PopupAnimation="Fade"
                                    HorizontalOffset="0"
-                                   VerticalOffset="4">
+                                   VerticalOffset="8">
                                 <Border Background="{DynamicResource BackgroundPrimary}" 
                                         CornerRadius="12" 
                                         Padding="8"
