@@ -60,6 +60,21 @@ class TrackerStatus(BaseModel):
     current_app: Optional[str]
     current_window: Optional[str]
 
+class GoalItem(BaseModel):
+    target_type: str  # "app" or "category" or "total"
+    target_name: str  # app name or category name or "total"
+    limit_seconds: float
+    is_limit: bool    # True for limit (max), False for goal (min)
+    enabled: bool
+
+class GoalsRequest(BaseModel):
+    daily_goals: List[GoalItem]
+    app_limits: List[GoalItem]
+
+class DateRangeRequest(BaseModel):
+    start_date: str
+    end_date: str
+
 # Helper functions
 def calculate_app_percentages(app_times: Dict[str, float]) -> List[AppTimeData]:
     """Calculate percentages and format app data"""
@@ -295,18 +310,40 @@ async def get_historical_data(date: str):
         total_time=round(total_time, 2)
     )
 
-@app.get("/api/date/{date}")
-async def get_date_full_data(date: str):
-    """Get full structured data for specific date (new format)"""
-    data = data_manager.load_data(date)
-    
-    if not data:
-        return JSONResponse(
-            status_code=404,
-            content={"error": "No data found for this date"}
-        )
-    
     return JSONResponse(content=data)
+
+@app.get("/api/goals", response_model=GoalsRequest)
+async def get_goals():
+    """Get current user goals"""
+    return data_manager.get_goals()
+
+@app.post("/api/goals")
+async def save_goals(goals: GoalsRequest):
+    """Save user goals"""
+    if data_manager.save_goals(goals.dict()):
+        return StatusResponse(status="saved", message="Goals saved successfully")
+    return StatusResponse(status="error", message="Failed to save goals")
+
+@app.get("/api/history/range")
+async def get_history_range(start_date: str, end_date: str):
+    """Get history for a date range"""
+    dates = data_manager.get_all_dates()
+    result = {}
+    
+    start = datetime.strptime(start_date, "%Y-%m-%d").date()
+    end = datetime.strptime(end_date, "%Y-%m-%d").date()
+    
+    for date_str in dates:
+        try:
+            current = datetime.strptime(date_str, "%Y-%m-%d").date()
+            if start <= current <= end:
+                data = data_manager.load_data(date_str)
+                if data:
+                    result[date_str] = data
+        except:
+            continue
+            
+    return result
 
 @app.websocket("/ws/updates")
 async def websocket_endpoint(websocket: WebSocket):

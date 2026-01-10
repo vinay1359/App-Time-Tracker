@@ -600,7 +600,7 @@ namespace TimeTrackerWPF.Views.Pages
         }
     }
 
-    public partial class HistoryPage : Page
+    public partial class HistoryPage : UserControl
     {
         private readonly ApiService _apiService;
         private readonly LocalStorageService _localStorage;
@@ -829,7 +829,7 @@ namespace TimeTrackerWPF.Views.Pages
         }
     }
 
-    public partial class SettingsPage : Page
+    public partial class SettingsPage : UserControl
     {
         private readonly ApiService _apiService;
         private readonly LocalStorageService _localStorage;

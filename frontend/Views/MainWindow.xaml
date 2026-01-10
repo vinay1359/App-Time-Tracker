@@ -4,6 +4,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:TimeTrackerWPF.ViewModels"
+        xmlns:views="clr-namespace:TimeTrackerWPF.Views.Pages"
+        xmlns:converters="clr-namespace:TimeTrackerWPF.Converters"
         mc:Ignorable="d"
         Title="TimeTracker" 
         Height="800" 
@@ -16,32 +19,34 @@
         WindowStyle="None"
         FontFamily="Segoe UI">
 
+    <!--<Window.DataContext>
+        <vm:MainViewModel />
+    </Window.DataContext>-->
+
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/Styles/CustomStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <!-- Sidebar Animation -->
-            <Storyboard x:Key="ExpandSidebar">
-                <DoubleAnimation Storyboard.TargetName="SidebarBorder" 
-                                 Storyboard.TargetProperty="Width" 
-                                 To="240" Duration="0:0:0.2">
-                    <DoubleAnimation.EasingFunction>
-                        <CubicEase EasingMode="EaseOut"/>
-                    </DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-            </Storyboard>
             
-            <Storyboard x:Key="CollapseSidebar">
-                <DoubleAnimation Storyboard.TargetName="SidebarBorder" 
-                                 Storyboard.TargetProperty="Width" 
-                                 To="64" Duration="0:0:0.2">
-                    <DoubleAnimation.EasingFunction>
-                        <CubicEase EasingMode="EaseOut"/>
-                    </DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-            </Storyboard>
+            <converters:BooleanToBrushConverter x:Key="BooleanToBrushConverter"/>
+            <converters:BooleanToTextConverter x:Key="BooleanToTextConverter"/>
+
+            <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+                <views:DashboardPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+                <views:HistoryPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:GoalsViewModel}">
+                <views:GoalsPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ReportsViewModel}">
+                <views:ReportsPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+                <views:SettingsPage />
+            </DataTemplate>
         </ResourceDictionary>
     </Window.Resources>
 
@@ -60,9 +65,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ===================================== -->
             <!-- SIDEBAR -->
-            <!-- ===================================== -->
             <Border x:Name="SidebarBorder"
                     Grid.Column="0" 
                     Width="240"
@@ -76,445 +79,110 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Logo / Header -->
-                    <Border Grid.Row="0" Padding="12,20,12,16">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- App Icon - Always visible, clickable to expand when collapsed -->
-                            <Button x:Name="AppIconButton"
-                                    Grid.Column="0"
-                                    Click="AppIconButton_Click"
-                                    ToolTip="Click to expand/collapse sidebar"
-                                    Width="40" Height="40"
-                                    Cursor="Hand"
-                                    Background="Transparent"
-                                    BorderThickness="0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="IconBorder"
-                                                Width="40" Height="40" 
-                                                Background="{DynamicResource AccentPrimary}"
-                                                CornerRadius="10">
-                                            <Grid>
-                                                <!-- T icon when expanded -->
-                                                <TextBlock x:Name="AppIconText"
-                                                           Text="T" 
-                                                           FontSize="20" 
-                                                           FontWeight="Bold" 
-                                                           Foreground="White"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"/>
-                                                <!-- Menu icon when collapsed (controlled via code) -->
-                                                <materialDesign:PackIcon x:Name="AppIconMenu"
-                                                                         Kind="Menu" 
-                                                                         Width="22" Height="22"
-                                                                         Foreground="White"
-                                                                         HorizontalAlignment="Center"
-                                                                         VerticalAlignment="Center"
-                                                                         Visibility="Collapsed"/>
-                                            </Grid>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="IconBorder" Property="Background" Value="{DynamicResource AccentPrimaryHover}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-
-                            <!-- App Name -->
-                            <StackPanel x:Name="LogoText" 
-                                        Grid.Column="1" 
-                                        Margin="12,0,0,0" 
-                                        VerticalAlignment="Center">
-                                <TextBlock Text="TimeTracker" 
-                                           FontSize="16" 
-                                           FontWeight="SemiBold" 
-                                           Foreground="White"/>
-                                <TextBlock Text="Professional" 
-                                           FontSize="11" 
-                                           Foreground="{DynamicResource TextOnDarkSecondary}"
-                                           Margin="0,2,0,0"/>
-                            </StackPanel>
-
-                            <!-- Toggle Sidebar Button (only visible when expanded) -->
-                            <Button x:Name="BtnToggleSidebar"
-                                    Grid.Column="2"
-                                    Style="{StaticResource WindowControlButton}"
-                                    Click="BtnToggleSidebar_Click"
-                                    ToolTip="Collapse Sidebar">
-                                <materialDesign:PackIcon x:Name="ToggleIcon" 
-                                                         Kind="ChevronLeft" 
-                                                         Width="20" Height="20"
-                                                         Foreground="White"/>
-                            </Button>
-                        </Grid>
+                    <!-- Header -->
+                    <Border Grid.Row="0" Padding="20">
+                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                             <materialDesign:PackIcon Kind="ClockTimeFourOutline" Width="30" Height="30" Foreground="{DynamicResource AccentPrimary}"/>
+                             <TextBlock Text="TimeTracker" FontSize="20" FontWeight="Bold" Margin="10,0,0,0" Foreground="White" VerticalAlignment="Center"/>
+                         </StackPanel>
                     </Border>
 
-                    <!-- Spacer for removed window controls -->
-
                     <!-- Navigation Menu -->
-                    <ScrollViewer Grid.Row="2" 
-                                  VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="0,8,0,0">
-                            <!-- Section Label -->
-                            <TextBlock x:Name="NavLabel1" 
-                                       Text="MAIN MENU" 
-                                       FontSize="10" 
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextOnDarkSecondary}"
-                                       Margin="24,8,0,12"
-                                       Opacity="0.7"/>
+                            <TextBlock Text="MAIN MENU" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextOnDarkSecondary}" Margin="24,8,0,12" Opacity="0.7"/>
 
-                            <!-- Dashboard -->
-                            <Button x:Name="BtnDashboard" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click"
-                                    Tag="Active">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="ViewDashboardOutline" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavDashboard" 
-                                               Text="Dashboard" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <RadioButton Style="{StaticResource MaterialDesignTabRadioButton}"
+                                         Margin="12,4"
+                                         Height="40"
+                                         Content="Dashboard"
+                                         IsChecked="True"
+                                         Command="{Binding NavigateDashboardCommand}"
+                                         Padding="12,0">
+                            </RadioButton>
 
-                            <!-- Applications -->
-                            <Button x:Name="BtnApplications" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="AppsBox" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavApplications" 
-                                               Text="Applications" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <RadioButton Style="{StaticResource MaterialDesignTabRadioButton}"
+                                         Margin="12,4"
+                                         Height="40"
+                                         Content="History"
+                                         Command="{Binding NavigateHistoryCommand}"
+                                         Padding="12,0"/>
+                            
+                            <RadioButton Style="{StaticResource MaterialDesignTabRadioButton}"
+                                         Margin="12,4"
+                                         Height="40"
+                                         Content="Goals"
+                                         Command="{Binding NavigateGoalsCommand}"
+                                         Padding="12,0"/>
 
-                            <!-- Timeline -->
-                            <Button x:Name="BtnTimeline" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="TimelineClockOutline" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavTimeline" 
-                                               Text="Timeline" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <RadioButton Style="{StaticResource MaterialDesignTabRadioButton}"
+                                         Margin="12,4"
+                                         Height="40"
+                                         Content="Reports"
+                                         Command="{Binding NavigateReportsCommand}"
+                                         Padding="12,0"/>
+                                         
+                            <TextBlock Text="SYSTEM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextOnDarkSecondary}" Margin="24,24,0,12" Opacity="0.7"/>
 
-                            <!-- Statistics -->
-                            <Button x:Name="BtnStatistics" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="ChartLineVariant" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavStatistics" 
-                                               Text="Statistics" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Section Label -->
-                            <TextBlock x:Name="NavLabel2" 
-                                       Text="INSIGHTS" 
-                                       FontSize="10" 
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextOnDarkSecondary}"
-                                       Margin="24,24,0,12"
-                                       Opacity="0.7"/>
-
-                            <!-- Productivity -->
-                            <Button x:Name="BtnProductivity" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="TrendingUp" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavProductivity" 
-                                               Text="Productivity" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- History -->
-                            <Button x:Name="BtnHistory" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="History" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavHistory" 
-                                               Text="History" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Settings -->
-                            <Button x:Name="BtnSettings" 
-                                    Style="{StaticResource NavButton}"
-                                    Click="NavigationButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon Kind="CogOutline" 
-                                                             Width="20" Height="20"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="NavSettings" 
-                                               Text="Settings" 
-                                               Margin="14,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <RadioButton Style="{StaticResource MaterialDesignTabRadioButton}"
+                                         Margin="12,4"
+                                         Height="40"
+                                         Content="Settings"
+                                         Command="{Binding NavigateSettingsCommand}"
+                                         Padding="12,0"/>
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- Bottom Section: Status + Controls -->
-                    <Border Grid.Row="3" 
-                            Background="#141414"
-                            Padding="16"
-                            CornerRadius="0,0,0,12">
+                    <!-- Bottom Status -->
+                    <Border Grid.Row="3" Padding="16" Background="#141414" CornerRadius="0,0,0,12">
                         <StackPanel>
-                            <!-- Connection Status -->
-                            <Border Background="{DynamicResource SidebarBackgroundHover}"
-                                    CornerRadius="8"
-                                    Padding="12"
-                                    Margin="0,0,0,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <Ellipse x:Name="ConnectionDot"
-                                             Grid.Column="0"
-                                             Width="8" Height="8"
-                                             Fill="#10B981"
-                                             VerticalAlignment="Center"/>
-                                    
-                                    <StackPanel x:Name="ConnectionInfo" 
-                                                Grid.Column="1" 
-                                                Margin="10,0,0,0"
-                                                VerticalAlignment="Center">
-                                        <TextBlock x:Name="ConnectionText"
-                                                   Text="Connected"
-                                                   FontSize="12"
-                                                   FontWeight="Medium"
-                                                   Foreground="White"/>
-                                        <TextBlock x:Name="CurrentAppName"
-                                                   Text="No active app"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource TextOnDarkSecondary}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   MaxWidth="150"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-
-                            <!-- Pause/Resume Button -->
-                            <Button x:Name="BtnPauseResume"
-                                    Style="{StaticResource ButtonPrimary}"
-                                    Click="BtnPauseResume_Click"
-                                    HorizontalAlignment="Stretch"
-                                    Height="40">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <materialDesign:PackIcon x:Name="PauseResumeIcon"
-                                                             Kind="Pause"
-                                                             Width="16" Height="16"
-                                                             VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="PauseResumeText" 
-                                               Text="Pause Tracking" 
-                                               Margin="8,0,0,0"
-                                               VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <Ellipse Width="8" Height="8" Fill="{Binding IsConnected, Converter={StaticResource BooleanToBrushConverter}}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding StatusMessage}" Foreground="White" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            
+                            <Button Command="{Binding ToggleTrackingCommand}" 
+                                    Content="{Binding IsTracking, Converter={StaticResource BooleanToTextConverter}}" 
+                                    Style="{StaticResource MaterialDesignRaisedButton}"
+                                    materialDesign:ButtonAssist.CornerRadius="5"/>
                         </StackPanel>
                     </Border>
                 </Grid>
             </Border>
 
-            <!-- ===================================== -->
-            <!-- MAIN CONTENT AREA -->
-            <!-- ===================================== -->
+            <!-- MAIN CONTENT -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Top Header Bar -->
-                <Border Grid.Row="0" 
-                        Background="{DynamicResource BackgroundPrimary}"
-                        BorderBrush="{DynamicResource BorderLight}"
-                        BorderThickness="0,0,0,1"
-                        Padding="24,16"
-                        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <!-- Top Bar -->
+                <Border Grid.Row="0" Background="{DynamicResource BackgroundPrimary}" Padding="16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderLight}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
+                        
+                        <TextBlock Text="Time Tracker Pro" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
 
-                        <!-- Page Title -->
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock x:Name="PageTitle"
-                                       Text="Dashboard"
-                                       FontSize="22"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}"/>
-                            <TextBlock x:Name="PageSubtitle"
-                                       Text="Overview of your time tracking activity"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource TextSecondary}"
-                                       Margin="0,4,0,0"/>
-                        </StackPanel>
-
-                        <!-- Right Side: Date + Refresh + Window Controls -->
-                        <StackPanel Grid.Column="1" 
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <!-- Today's Date with Calendar Popup - Beautiful Compact Design -->
-                            <Button x:Name="DateButton"
-                                    Background="{DynamicResource BackgroundTertiary}"
-                                    BorderThickness="0"
-                                    Cursor="Hand"
-                                    Click="DateButton_Click"
-                                    Height="40"
-                                    Padding="16,0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="DateBorder"
-                                                Background="{TemplateBinding Background}"
-                                                CornerRadius="10"
-                                                Padding="{TemplateBinding Padding}">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Background="{DynamicResource AccentPrimary}"
-                                                        CornerRadius="6"
-                                                        Width="32" Height="32"
-                                                        Margin="0,0,12,0">
-                                                    <TextBlock x:Name="DateDay"
-                                                               Text="01"
-                                                               FontSize="14"
-                                                               FontWeight="Bold"
-                                                               Foreground="White"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"/>
-                                                </Border>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock x:Name="DateMonthYear"
-                                                               Text="January 2026"
-                                                               FontSize="12"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextPrimary}"/>
-                                                    <TextBlock x:Name="DateLabel"
-                                                               Text="Today"
-                                                               FontSize="10"
-                                                               Foreground="{DynamicResource AccentPrimary}"
-                                                               Margin="0,2,0,0"/>
-                                                </StackPanel>
-                                                <materialDesign:PackIcon Kind="ChevronDown" 
-                                                                         Width="16" Height="16"
-                                                                         Foreground="{DynamicResource TextSecondary}"
-                                                                         VerticalAlignment="Center"
-                                                                         Margin="12,0,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="DateBorder" Property="Background" Value="{DynamicResource BorderLight}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsPressed" Value="True">
-                                                <Setter TargetName="DateBorder" Property="Background" Value="{DynamicResource BorderMedium}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                             <Button Click="MinimizeButton_Click" Style="{StaticResource MaterialDesignIconForegroundButton}" ToolTip="Minimize">
+                                <materialDesign:PackIcon Kind="Minus"/>
                             </Button>
-                            
-                            <Popup x:Name="CalendarPopup"
-                                   PlacementTarget="{Binding ElementName=DateButton}"
-                                   Placement="Bottom"
-                                   StaysOpen="False"
-                                   AllowsTransparency="True"
-                                   PopupAnimation="Fade"
-                                   HorizontalOffset="0"
-                                   VerticalOffset="8">
-                                <Border Background="{DynamicResource BackgroundPrimary}" 
-                                        CornerRadius="12" 
-                                        Padding="8"
-                                        BorderBrush="{DynamicResource BorderLight}"
-                                        BorderThickness="1">
-                                    <Border.Effect>
-                                        <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="4" Opacity="0.2"/>
-                                    </Border.Effect>
-                                    <Calendar x:Name="TopBarCalendar"
-                                              SelectionMode="SingleDate"
-                                              SelectedDatesChanged="TopBarCalendar_SelectedDatesChanged"
-                                              Style="{DynamicResource MaterialDesignCalendarPortrait}"/>
-                                </Border>
-                            </Popup>
-
-                            <!-- Refresh Button -->
-                            <Button Style="{StaticResource ButtonIcon}"
-                                    Click="RefreshButton_Click"
-                                    ToolTip="Refresh"
-                                    Margin="8,0,0,0">
-                                <materialDesign:PackIcon Kind="Refresh" Width="18" Height="18"/>
+                            <Button Click="MaximizeButton_Click" Style="{StaticResource MaterialDesignIconForegroundButton}" ToolTip="Maximize">
+                                <materialDesign:PackIcon Kind="WindowMaximize"/>
                             </Button>
-
-                            <!-- Window Controls -->
-                            <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
-                                <Button Style="{StaticResource WindowControlButton}"
-                                        Click="MinimizeButton_Click"
-                                        ToolTip="Minimize"
-                                        Width="36" Height="36">
-                                    <materialDesign:PackIcon Kind="Minus" Width="16" Height="16"/>
-                                </Button>
-                                <Button Style="{StaticResource WindowControlButton}"
-                                        Click="MaximizeButton_Click"
-                                        ToolTip="Maximize"
-                                        Margin="4,0,0,0"
-                                        Width="36" Height="36">
-                                    <materialDesign:PackIcon x:Name="MaximizeIcon" Kind="WindowMaximize" Width="16" Height="16"/>
-                                </Button>
-                                <Button Style="{StaticResource CloseButton}"
-                                        Click="CloseButton_Click"
-                                        ToolTip="Close"
-                                        Margin="4,0,0,0"
-                                        Width="36" Height="36">
-                                    <materialDesign:PackIcon Kind="Close" Width="16" Height="16"/>
-                                </Button>
-                            </StackPanel>
+                            <Button Click="CloseButton_Click" Style="{StaticResource MaterialDesignIconForegroundButton}" ToolTip="Close">
+                                <materialDesign:PackIcon Kind="WindowClose"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- Page Content Frame -->
-                <Frame x:Name="MainFrame"
-                       Grid.Row="1"
-                       NavigationUIVisibility="Hidden"
-                       Background="Transparent"/>
+                <!-- Content -->
+                <ContentControl Grid.Row="1" Content="{Binding CurrentView}" Margin="16"/>
             </Grid>
         </Grid>
     </Border>

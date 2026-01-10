@@ -7,13 +7,14 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using TimeTrackerWPF.Models;
 
 namespace TimeTrackerWPF.Services
 {
     /// <summary>
     /// Service for communicating with Python FastAPI backend
     /// </summary>
-    public class ApiService
+    public class ApiService : IDisposable
     {
         private readonly HttpClient _httpClient;
         private ClientWebSocket? _webSocket;
@@ -167,6 +168,58 @@ namespace TimeTrackerWPF.Services
             catch (Exception ex)
             {
                 Console.WriteLine($"Error getting historical data: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<GoalsRequest?> GetGoalsAsync()
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync("/api/goals");
+                response.EnsureSuccessStatusCode();
+                var content = await response.Content.ReadAsStringAsync();
+                return JsonSerializer.Deserialize<GoalsRequest>(content, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error getting goals: {ex.Message}");
+                return null;
+            }
+        }
+
+        public async Task<bool> SaveGoalsAsync(GoalsRequest goals)
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(goals);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
+                var response = await _httpClient.PostAsync("/api/goals", content);
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error saving goals: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<Dictionary<string, dynamic>?> GetHistoryRangeAsync(string start, string end)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"/api/history/range?start_date={start}&end_date={end}");
+                response.EnsureSuccessStatusCode();
+                var content = await response.Content.ReadAsStringAsync();
+                // Return dynamic dictionary for now as structure is complex
+                return JsonSerializer.Deserialize<Dictionary<string, dynamic>>(content);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error getting history range: {ex.Message}");
                 return null;
             }
         }
@@ -326,63 +379,6 @@ namespace TimeTrackerWPF.Services
     public class StatusChangedEventArgs : EventArgs
     {
         public string Status { get; set; } = "";
-    }
-
-    #endregion
-
-    #region Response Models
-
-    public class TrackerStatus
-    {
-        public bool IsRunning { get; set; }
-        public bool IsPaused { get; set; }
-        public string? CurrentApp { get; set; }
-        public string? CurrentWindow { get; set; }
-    }
-
-    public class AppTimeData
-    {
-        [JsonPropertyName("app_name")]
-        public string AppName { get; set; } = "";
-        
-        [JsonPropertyName("time_seconds")]
-        public double TimeSeconds { get; set; }
-        
-        [JsonPropertyName("percentage")]
-        public double Percentage { get; set; }
-    }
-
-    public class TodayResponse
-    {
-        [JsonPropertyName("date")]
-        public string Date { get; set; } = "";
-        
-        [JsonPropertyName("apps")]
-        public List<AppTimeData> Apps { get; set; } = new();
-        
-        [JsonPropertyName("total_time")]
-        public double TotalTime { get; set; }
-        
-        [JsonPropertyName("is_paused")]
-        public bool IsPaused { get; set; }
-        
-        [JsonPropertyName("current_app")]
-        public string? CurrentApp { get; set; }
-        
-        [JsonPropertyName("current_window")]
-        public string? CurrentWindow { get; set; }
-    }
-
-    public class HistoricalDataResponse
-    {
-        public string Date { get; set; } = "";
-        public List<AppTimeData> Apps { get; set; } = new();
-        public double TotalTime { get; set; }
-    }
-
-    public class DatesResponse
-    {
-        public List<string> Dates { get; set; } = new();
     }
 
     #endregion

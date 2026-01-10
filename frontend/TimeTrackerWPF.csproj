@@ -12,6 +12,7 @@
     <Company>Time Tracker</Company>
     <Product>Application Time Tracker</Product>
     <Description>Modern Windows time tracking application</Description>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

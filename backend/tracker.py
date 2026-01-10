@@ -214,6 +214,29 @@ class DataManager:
             print(f"Error getting dates: {e}")
         return sorted(dates, reverse=True)
 
+    def get_goals(self):
+        """Load goals from file"""
+        try:
+            goals_file = self.data_dir.parent / "goals.json"
+            if goals_file.exists():
+                with open(goals_file, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+            return {"daily_goals": [], "app_limits": []}
+        except Exception as e:
+            print(f"Error loading goals: {e}")
+            return {"daily_goals": [], "app_limits": []}
+
+    def save_goals(self, goals_data):
+        """Save goals to file"""
+        try:
+            goals_file = self.data_dir.parent / "goals.json"
+            with open(goals_file, 'w', encoding='utf-8') as f:
+                json.dump(goals_data, f, indent=2)
+            return True
+        except Exception as e:
+            print(f"Error saving goals: {e}")
+            return False
+
 
 class BackendTracker(QObject if QT_AVAILABLE else object):
     if QT_AVAILABLE:
