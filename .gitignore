@@ -1,38 +1,45 @@
-# =====================
-# Python
-# =====================
+# Python cache
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-.env
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
 venv/
+env/
 ENV/
-.env.*
+.venv/
 
-# =====================
-# .NET / WPF
-# =====================
-frontend/bin/
-frontend/obj/
-
-# =====================
-# IDEs
-# =====================
-.vs/
+# IDE
+.vscode/
 .idea/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
+*.swp
+*.swo
 
-# =====================
+# PyInstaller
+build/
+dist/
+*.manifest
+
+# Distribution / packaging
+*.egg-info/
+.eggs/
+*.egg
+
+# User's tracking data (in AppData, not in repo)
+# Goals file should be kept in repo as template
+
+# Logs
+*.log
+error.log
+
 # OS files
-# =====================
 .DS_Store
 Thumbs.db
 
-# =====================
-# Logs
-# =====================
-*.log
+# Development only
+.agent/
+.qodo/
+.gemini/
+*.bak
+*.tmp
