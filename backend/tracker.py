@@ -5,18 +5,6 @@ import time
 import keyboard
 from threading import Thread, Lock
 import os
-try:
-    from PyQt6.QtCore import QObject, pyqtSignal, QTimer
-    QT_AVAILABLE = True
-except ImportError:
-    QT_AVAILABLE = False
-    # Define dummy classes when PyQt6 is not available
-    class QObject:
-        pass
-    class QTimer:
-        pass
-    def pyqtSignal(*args):
-        return None
 from pathlib import Path
 import json
 from datetime import datetime
@@ -214,47 +202,67 @@ class DataManager:
             print(f"Error getting dates: {e}")
         return sorted(dates, reverse=True)
 
+    def get_goals(self):
+        """Load goals from file"""
+        try:
+            goals_file = self.data_dir.parent / "goals.json"
+            if goals_file.exists():
+                with open(goals_file, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+            return {"daily_goals": [], "app_limits": []}
+        except Exception as e:
+            print(f"Error loading goals: {e}")
+            return {"daily_goals": [], "app_limits": []}
 
-class BackendTracker(QObject if QT_AVAILABLE else object):
-    if QT_AVAILABLE:
-        activity_changed = pyqtSignal(str, str)  # app_name, window_title
-        time_updated = pyqtSignal(dict)           # app_times dict
-        status_changed = pyqtSignal(str)          # status string
+    def save_goals(self, goals_data):
+        """Save goals to file"""
+        try:
+            goals_file = self.data_dir.parent / "goals.json"
+            with open(goals_file, 'w', encoding='utf-8') as f:
+                json.dump(goals_data, f, indent=2)
+            return True
+        except Exception as e:
+            print(f"Error saving goals: {e}")
+            return False
 
-    def __init__(self, console_mode=False):
-        if QT_AVAILABLE:
-            super().__init__()
+
+class BackendTracker:
+    """Backend tracker for monitoring application usage - CLI optimized"""
+
+    def __init__(self, console_mode=True):
+        """
+        Initialize the tracker
         
-        # Initialize signals for non-Qt mode
-        if not QT_AVAILABLE:
-            self.activity_changed = None
-            self.time_updated = None
-            self.status_changed = None
-        
+        Args:
+            console_mode: Always True for CLI version (kept for compatibility)
+        """
         self.console_mode = console_mode
         self.data_manager = DataManager()
         self.app_times = self.data_manager.get_today_data()  # Load today's data
         self.lock = Lock()
-        self.stop_tracking = False
-        self.pause_tracking = False
+        self.tracking = False  # Tracking state
+        self.paused = False    # Pause state
         self.current_app = ""
         self.current_window = ""
         self.last_process = None
         self.last_time = time.time()
         self.private_browsing_active = False
-
-        # Auto-save timer (only in GUI mode and if Qt is available)
-        if not self.console_mode and QT_AVAILABLE:
-            self.save_timer = QTimer()
-            self.save_timer.timeout.connect(self.auto_save)
-            self.save_timer.start(30000)  # Save every 30 seconds
+        
+        # Auto-save interval (30 seconds)
+        self.auto_save_interval = 30
+        self.last_save_time = time.time()
 
     def auto_save(self):
-        """Auto-save current data"""
-        if self.console_mode:
-            return  # No auto-save in console mode
-        with self.lock:
-            self.data_manager.save_today_data(self.app_times)
+        """Auto-save current data if enough time has passed"""
+        current_time = time.time()
+        if current_time - self.last_save_time >= self.auto_save_interval:
+            with self.lock:
+                self.data_manager.save_today_data(
+                    self.app_times,
+                    self.current_app,
+                    self.current_window
+                )
+            self.last_save_time = current_time
 
     def get_pid_from_active_window(self):
         try:
@@ -279,20 +287,15 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
         return any(indicator.lower() in window_title.lower() for indicator in private_indicators)
 
     def listen_for_shortcuts(self):
+        """Listen for keyboard shortcuts to control tracking"""
         def on_stop_shortcut():
-            self.stop_tracking = True
-            if not self.console_mode and hasattr(self, 'status_changed') and self.status_changed:
-                self.status_changed.emit("stopped")
-            else:
-                print("Tracking stopped")
+            self.tracking = False
+            print("⏹️  Tracking stopped via keyboard shortcut")
 
         def on_pause_shortcut():
-            self.pause_tracking = not self.pause_tracking
-            status = "paused" if self.pause_tracking else "resumed"
-            if not self.console_mode and hasattr(self, 'status_changed') and self.status_changed:
-                self.status_changed.emit(status)
-            else:
-                print(f"Tracking {status}")
+            self.paused = not self.paused
+            status = "⏸️  paused" if self.paused else "▶️  resumed"
+            print(f"Tracking {status} via keyboard shortcut")
 
         try:
             keyboard.add_hotkey('ctrl+shift+q', on_stop_shortcut)
@@ -303,12 +306,13 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
             pass
 
     def track_active_window(self):
-        print("Starting window tracking...")
+        """Main tracking loop - monitors active window and tracks time"""
+        print("🚀 Starting window tracking...")
         try:
-            while not self.stop_tracking:
+            while self.tracking:
                 current_time = time.time()
 
-                if self.pause_tracking:
+                if self.paused:
                     self.last_time = current_time
                     time.sleep(1)
                     continue
@@ -325,20 +329,14 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
 
                 if self.is_private_browsing(active_window_title):
                     if not self.private_browsing_active:
-                        self.pause_tracking = True
-                        if not self.console_mode and hasattr(self, 'status_changed') and self.status_changed:
-                            self.status_changed.emit("private_browsing_detected")
-                        else:
-                            print("Tracking paused - Private browsing detected")
+                        self.paused = True
+                        print("🔒 Tracking paused - Private browsing detected")
                         self.private_browsing_active = True
                         continue
                 else:
                     if self.private_browsing_active:
-                        self.pause_tracking = False
-                        if not self.console_mode and hasattr(self, 'status_changed') and self.status_changed:
-                            self.status_changed.emit("private_browsing_ended")
-                        else:
-                            print("Tracking resumed - Private browsing ended")
+                        self.paused = False
+                        print("🔓 Tracking resumed - Private browsing ended")
                         self.private_browsing_active = False
 
                 pid = self.get_pid_from_active_window()
@@ -358,12 +356,8 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
                         if self.last_process not in self.app_times:
                             self.app_times[self.last_process] = 0
                         self.app_times[self.last_process] += elapsed_time
-                        if not self.console_mode and hasattr(self, 'time_updated') and self.time_updated:
-                            self.time_updated.emit(self.app_times.copy())
 
                 if current_process != self.last_process:
-                    if hasattr(self, 'activity_changed') and self.activity_changed:
-                        self.activity_changed.emit(current_process, active_window_title)
                     self.current_app = current_process
                     self.current_window = active_window_title
                     # Save data when app changes (with timeline update)
@@ -376,34 +370,47 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
 
                 self.last_process = current_process
                 self.last_time = current_time
+                
+                # Periodic auto-save
+                self.auto_save()
 
                 time.sleep(1)
         except Exception as e:
             print(f"Tracking error: {e}")
 
     def start_tracking(self):
+        """Start the tracking process"""
+        if self.tracking:
+            print("⚠️  Tracking is already running")
+            return
+        
+        self.tracking = True
+        self.paused = False
+        
         self.shortcut_thread = Thread(target=self.listen_for_shortcuts, daemon=True)
         self.shortcut_thread.start()
 
         self.tracking_thread = Thread(target=self.track_active_window, daemon=True)
         self.tracking_thread.start()
 
-        # Emit initial data only in GUI mode
-        if not self.console_mode and hasattr(self, 'time_updated') and self.time_updated:
-            self.time_updated.emit(self.app_times.copy())
-        else:
-            print("Time tracking started. Use Ctrl+P to pause/resume, Ctrl+Shift+Q to stop.")
+        print("✅ Time tracking started")
+        print("   [Ctrl+P] Pause/Resume")
+        print("   [Ctrl+Shift+Q] Stop")
 
     def toggle_pause(self):
-        self.pause_tracking = not self.pause_tracking
-        status = "paused" if self.pause_tracking else "resumed"
-        if hasattr(self, 'status_changed') and self.status_changed:
-            self.status_changed.emit(status)
+        """Toggle pause state"""
+        self.paused = not self.paused
+        status = "⏸️  paused" if self.paused else "▶️  resumed"
+        print(f"Tracking {status}")
 
     def stop(self):
-        self.stop_tracking = True
+        """Stop tracking and save final data"""
+        if not self.tracking:
+            return
+        
+        self.tracking = False
         with self.lock:
-            if self.last_process and not self.pause_tracking:
+            if self.last_process and not self.paused:
                 elapsed_time = time.time() - self.last_time
                 if self.last_process not in self.app_times:
                     self.app_times[self.last_process] = 0
@@ -414,3 +421,4 @@ class BackendTracker(QObject if QT_AVAILABLE else object):
                 self.current_app, 
                 self.current_window
             )
+        print("⏹️  Tracking stopped")

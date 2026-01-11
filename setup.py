@@ -1,0 +1,54 @@
+"""
+Setup script for Time CLI
+Allows installation via pip install
+"""
+
+from setuptools import setup, find_packages
+from pathlib import Path
+
+# Read README
+readme_file = Path(__file__).parent / "README.md"
+long_description = ""
+if readme_file.exists():
+    long_description = readme_file.read_text(encoding='utf-8')
+
+setup(
+    name="time-tracker-cli",
+    version="1.0.0",
+    author="Vinay b",
+    description="Time - Professional time tracking for developers. Private, local, and simple.",
+    long_description=long_description,
+    long_description_content_type="text/markdown",
+    url="https://github.com/yourusername/Time",
+    packages=['backend', 'cli'],
+    py_modules=['cli_app'],
+    classifiers=[
+        "Development Status :: 4 - Beta",
+        "Intended Audience :: Developers",
+        "Topic :: Utilities",
+        "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.8",
+        "Programming Language :: Python :: 3.9",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Operating System :: Microsoft :: Windows",
+    ],
+    python_requires=">=3.8",
+    install_requires=[
+        "psutil>=5.9.0",
+        "pygetwindow>=0.0.9",
+        "pywin32>=305",
+        "keyboard>=0.13.5",
+        "rich>=13.0.0",
+        "click>=8.0.0",
+        "python-dateutil>=2.8.0",
+    ],
+    entry_points={
+        "console_scripts": [
+            "time=cli_app:main",
+        ],
+    },
+    include_package_data=True,
+    zip_safe=False,
+)
