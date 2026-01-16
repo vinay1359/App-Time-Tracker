@@ -1,187 +1,337 @@
-# Time
+# Trackly
 
 **Professional Time Tracking for Developers**
 
-A clean, private, and professional command-line tool for tracking your application usage on Windows.
+A clean, private, and professional command-line tool for tracking your application usage on Windows. Built for developers who value privacy, simplicity, and control.
+
+
+## ✨ Features
+
+- **🎯 Background Tracking** - Continues running even after CLI window closes
+- **🔒 Private by Design** - All data stays on your machine, zero telemetry
+- **💻 Clean CLI** - Professional interface with minimal noise
+- **📊 Smart History** - Persistent tracking across all sessions
+- **⚡ Efficient** - Low resource usage, high accuracy
+- **🛡️ Safe** - Clear warnings and easy stop mechanisms
 
 ---
 
-## Features
+## 🚀 Quick Start (Development Mode)
 
-- **Clean Design** - Professional CLI interface
-- **Local Storage** - All data stays on your machine
-- **Zero Telemetry** - No tracking, no analytics
-- **Live Dashboard** - Real-time monitoring
-- **Smart Commands** - Intelligent typo suggestions
-- **Export Support** - JSON and CSV formats
-- **Private by Design** - Auto-pauses on incognito/private windows
-- **Open Source** - Fully transparent code
+### Prerequisites
+- Python 3.8 or higher
+- Windows OS
+- pip (Python package manager)
 
----
+### Installation
 
-## Quick Start
-
-### For End Users
-
-**Download and Run (No Python Required)**
-1. Download `time.exe` from Releases
-2. Run it: `.\time.exe`
-
-**Or Install via pip**
+**1. Clone or Download**
 ```powershell
-pip install time-tracker-cli
-time
+# Clone the repository
+fork the repo
+git clone https://github.com/yourusername/trackly.git
+cd trackly
+
+# Or if you downloaded it
+cd path\to\trackly
 ```
 
-### For Developers
-
-See **[INSTALLATION.md](INSTALLATION.md)** for detailed setup instructions.
-
----
-
-## Commands
-
+**2. Create Virtual Environment (Recommended)**
 ```powershell
-time                          # Launch live dashboard
-time start                    # Start tracking
-time stop                     # Stop tracking
-time pause                    # Pause tracking
-time resume                   # Resume tracking
-time status                   # Show status
-time today                    # Today's summary
-time history [date]           # View history
-time report [--days N]        # Generate reports
-time export [--format]        # Export data
-time help                     # Show help
-time version                  # Show version
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 ```
 
----
-
-## Examples
-
-**Basic Usage**
+**3. Install Dependencies**
 ```powershell
-time                          # Launch dashboard
-time start                    # Start tracking
-time status                   # Check status
-time today                    # View today
-```
-
-**Reports & Export**
-```powershell
-time report --days 7          # Weekly report
-time report --days 30         # Monthly report
-time export --format json     # Export as JSON
-time export --format csv      # Export as CSV
-```
-
-**History**
-```powershell
-time history                  # List all dates
-time history 2026-01-10       # Specific date
-```
-
----
-
-## Privacy & Data
-
-- **Local Storage** - All data stays on your machine
-- **No Telemetry** - Zero tracking or analytics
-- **Private Browsing** - Auto-pause on incognito mode
-- **Open Source** - Fully transparent code
-
-**Data Location**: `%LOCALAPPDATA%\Time\daily\`
-
----
-
-## Keyboard Shortcuts
-
-Global shortcuts (work in background):
-- **Ctrl + P** - Pause/Resume
-- **Ctrl + Shift + Q** - Stop tracking
-
----
-
-## Installation
-
-### Developers
-See [INSTALLATION.md](INSTALLATION.md) for complete setup guide.
-
-### Users
-1. Download `time.exe` from Releases
-2. Run it!
-
----
-
-## Building from Source
-
-```powershell
-# Install dependencies
 pip install -r requirements.txt
+```
 
-# Install in editable mode
+**4. Install in Development Mode**
+```powershell
+pip install -e .
+```
+
+**5. Verify Installation**
+```powershell
+trackly --version
+```
+
+---
+
+## 📖 Commands
+
+### Core Commands
+
+```powershell
+trackly start          # Start background tracking
+trackly stop           # Stop tracking completely
+trackly status         # Check if tracking is active
+trackly help           # Show all commands
+```
+
+### History & Reports
+
+```powershell
+trackly today          # View today's summary
+trackly history        # List all tracked dates
+trackly history DATE   # View specific date (YYYY-MM-DD)
+trackly summary        # Summary by application
+```
+
+### Advanced
+
+```powershell
+trackly export         # Export data to JSON
+trackly clear          # Clear all history (with confirmation)
+```
+
+---
+
+## ⚠️ Background Tracking Warning
+
+**IMPORTANT**: Once you run `trackly start`, the tracker will continue running in the background even if you close the terminal window.
+
+### How to Know It's Running
+```powershell
+trackly status
+# Output: ✓ Tracking active (running for 2h 34m)
+```
+
+### How to Stop It
+```powershell
+# Method 1: CLI command (recommended)
+trackly stop
+
+# Method 2: Task Manager
+# Find "pythonw.exe" or "trackly_daemon" process and end it
+```
+
+### Background Process Details
+- Runs as a detached Python process
+- Monitors active window every 2 seconds
+- Stores data locally in `%LOCALAPPDATA%\Trackly\data\`
+  - Example: `C:\Users\YourName\AppData\Local\Trackly\data\`
+- Automatically saves data every 30 seconds
+- Low CPU usage (~0.1%)
+
+---
+
+## 📊 Usage Examples
+
+### Basic Workflow
+```powershell
+# Start tracking
+trackly start
+# Output: ✓ Tracking started in background
+#         Press Ctrl+Q anytime to stop
+
+# Check status
+trackly status
+# Output: ✓ Tracking active (running for 15m)
+#         Current app: Visual Studio Code (5m 23s)
+
+# View today's summary
+trackly today
+# Shows breakdown by application with time spent
+
+# Stop tracking
+trackly stop
+# Output: ✓ Tracking stopped
+#         Total session: 1h 23m
+```
+
+### Viewing History
+```powershell
+# List all dates with data
+trackly history
+
+# View specific date
+trackly history 2026-01-15
+
+# View summary by app
+trackly summary
+```
+
+### Exporting Data
+```powershell
+# Export to JSON
+trackly export
+# Output: Data exported to trackly_export_2026-01-16.json
+
+# Export to specific file
+trackly export --output my_data.json
+```
+
+---
+
+## 🏗️ Project Structure
+
+```
+App-Time-Tracker/
+├── backend/
+│   ├── __init__.py
+│   ├── tracker.py           # Core tracking engine
+│   ├── storage.py           # Data persistence layer
+│   └── process_manager.py   # Background process management
+├── cli/
+│   ├── __init__.py
+│   ├── commands.py          # Command handlers
+│   ├── formatters.py        # Output formatting
+│   ├── views.py             # Display components
+│   └── banner.py            # Branding and version
+├── trackly.py               # Main entry point
+├── setup.py                 # Package configuration
+├── requirements.txt         # Dependencies
+└── README.md               # This file
+```
+
+---
+
+## 🔒 Privacy & Data
+
+### What We Track
+- Application names (e.g., "Chrome", "VS Code")
+- Time spent in each application
+- Window titles (optional, can be disabled)
+- Session start/stop times
+
+### What We DON'T Track
+- ❌ Keystrokes or mouse movements
+- ❌ Screen content or screenshots
+- ❌ Network activity
+- ❌ File access
+- ❌ Any data sent to external servers
+
+### Data Storage
+- **Location**: `%LOCALAPPDATA%\Trackly\data\`
+- **Format**: JSON files (one per day)
+- **Access**: Only you, on your machine
+- **Deletion**: Delete the folder anytime
+
+---
+
+## 🛠️ Development
+
+### Running from Source
+```powershell
+# Activate virtual environment
+.\venv\Scripts\Activate.ps1
+
+# Run directly
+python trackly.py start
+
+# Or use installed command
+trackly start
+```
+
+### Code Quality
+- **Modular Design**: Separated tracking, storage, and CLI layers
+- **Error Handling**: Comprehensive try-catch blocks
+- **Type Hints**: Full type annotations for maintainability
+- **Documentation**: Docstrings for all functions and classes
+
+### Testing
+```powershell
+# Run basic tests
+python -m pytest tests/
+
+# Check if tracker is working
+trackly start
+trackly status
+trackly stop
+```
+
+---
+
+## ❓ Troubleshooting
+
+### "Command not found: trackly"
+```powershell
+# Reinstall in editable mode
 pip install -e .
 
-# Build executable
-pip install pyinstaller
-pyinstaller time.spec
+# Or add to PATH manually
+# Add your project's venv\Scripts to PATH
+```
 
-# Executable will be in: dist\time.exe
+### "Tracking won't stop"
+```powershell
+# Force stop via Task Manager
+# 1. Press Ctrl+Shift+Esc
+# 2. Find "python.exe" or "trackly"
+# 3. Right-click → End Task
+
+# Or use PowerShell
+Get-Process python | Where-Object {$_.Path -like "*trackly*"} | Stop-Process -Force
+```
+
+### "Data not saving"
+```powershell
+# Check data directory exists
+Test-Path "$env:LOCALAPPDATA\Trackly"
+
+# Check permissions
+# Ensure you have write access to %LOCALAPPDATA%
+```
+
+### "High CPU usage"
+```powershell
+# This shouldn't happen, but if it does:
+trackly stop
+# Then restart
+trackly start
+
+# If persists, check for conflicts:
+Get-Process python
 ```
 
 ---
 
-## Project Structure
+## 🎯 Design Philosophy
 
-```
-Time/
-├── backend/
-│   └── tracker.py              # Core tracking engine
-├── cli/
-│   ├── commands.py             # Command handlers
-│   ├── dashboard.py            # Live dashboard
-│   ├── views.py                # Display formatting
-│   ├── formatters.py           # Output utilities
-│   ├── banner.py               # Branding
-│   └── command_suggestions.py  # Smart suggestions
-├── cli_app.py                  # Main entry point
-├── setup.py                    # Package configuration
-├── time.spec                   # PyInstaller build config
-└── requirements.txt            # Dependencies
-```
+1. **Privacy First**: No telemetry, no external connections
+2. **Developer-Friendly**: Clean CLI, scriptable, extensible
+3. **Transparent**: Open source, readable code
+4. **Reliable**: Robust error handling, safe background processes
+5. **Simple**: Minimal commands, clear output
 
 ---
 
-## Smart Features
-
-**Typo Correction**
-```
-$ time strt
-Error: Unknown command 'strt'
-
-Did you mean:
-  start          Start time tracking
-  stop           Stop time tracking
-
-Run 'time help' to see all available commands
-```
-
----
-
-## License
+## 📝 License
 
 GNU General Public License v3.0
 
----
-
-## Support
-
-- Issues: [GitHub Issues](https://github.com/yourusername/Time/issues)
-- Discussions: [GitHub Discussions](https://github.com/yourusername/Time/discussions)
+See [LICENSE](LICENSE) file for details.
 
 ---
 
-**Time - Professional Time Tracking for Developers**
+## 🤝 Contributing
+
+This is a development project. Feel free to:
+- Report bugs via GitHub Issues
+- Suggest features
+- Submit pull requests
+- Fork and customize
+
+---
+
+## 🔮 Roadmap
+
+**Current Version: 1.0.0 (Development)**
+
+Future enhancements (not yet implemented):
+- [ ] Category tagging for applications
+- [ ] Productivity scoring
+- [ ] Weekly/monthly reports
+- [ ] Custom time goals
+- [ ] Browser tab tracking (optional)
+- [ ] Cross-platform support (macOS, Linux)
+
+
+
+**Trackly** - Professional Time Tracking for Developers
 
 Made with care for developers who value privacy and simplicity.
+
+*Development Mode Only - Not for Production Deployment*

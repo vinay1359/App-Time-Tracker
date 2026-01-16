@@ -1,15 +1,16 @@
-# Updated dependencies for CLI version
+# Trackly - Professional Time Tracking for Developers
+# Core Dependencies
 
-# Core tracking dependencies
+# System monitoring and window tracking
 psutil>=5.9.0
 pygetwindow>=0.0.9
 pywin32>=305
+
+# Keyboard shortcuts
 keyboard>=0.13.5
 
-# CLI framework and UI
+# CLI framework and beautiful output
 rich>=13.0.0
-click>=8.0.0
 
-# Data handling
+# Date/time utilities
 python-dateutil>=2.8.0
-

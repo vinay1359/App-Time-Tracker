@@ -1,62 +1,37 @@
 """
-Time CLI Banner and Branding
-Professional command-line interface branding
+Banner and Branding for Trackly
 """
 
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
-from rich import box
+
+VERSION = "1.0.0"
+APP_NAME = "Trackly"
+TAGLINE = "Professional Time Tracking for Developers"
 
 console = Console()
 
 
-BANNER = r"""
-  ████████╗██╗███╗   ███╗███████╗
-  ╚══██╔══╝██║████╗ ████║██╔════╝
-     ██║   ██║██╔████╔██║█████╗  
-     ██║   ██║██║╚██╔╝██║██╔══╝  
-     ██║   ██║██║ ╚═╝ ██║███████╗
-     ╚═╝   ╚═╝╚═╝     ╚═╝╚══════╝
-"""
-
-TAGLINE = "Professional Time Tracking for Developers"
-VERSION = "v1.0.0"
-
-
-def show_banner(mini: bool = False):
-    """
-    Display the Time banner
+def show_banner():
+    """Display the Trackly banner"""
+    banner_text = Text()
+    banner_text.append("╔═══════════════════════════════════╗\n", style="cyan bold")
+    banner_text.append("║                                   ║\n", style="cyan bold")
+    banner_text.append("║         ", style="cyan bold")
+    banner_text.append("T R A C K L Y", style="cyan bold")
+    banner_text.append("         ║\n", style="cyan bold")
+    banner_text.append("║                                   ║\n", style="cyan bold")
+    banner_text.append("╚═══════════════════════════════════╝", style="cyan bold")
     
-    Args:
-        mini: If True, show compact banner
-    """
-    if mini:
-        text = Text("TIME", style="bold cyan")
-    else:
-        text = Text(BANNER)
-        text.stylize("bold cyan")
-    
-    # Add tagline
-    tagline = Text(f"\n{TAGLINE}", style="dim white")
-    version_text = Text(f"{VERSION}", style="dim cyan")
-    
-    # Create panel
-    panel_content = Text()
-    panel_content.append(text)
-    panel_content.append(tagline)
-    panel_content.append("\n")
-    panel_content.append(version_text)
-    
-    panel = Panel(
-        panel_content,
-        box=box.ROUNDED,
-        border_style="cyan",
-        padding=(1, 2),
-    )
-    
-    console.print(panel)
+    console.print()
+    console.print(banner_text)
+    console.print(f"  {TAGLINE}", style="dim italic", justify="center")
+    console.print(f"  Version {VERSION}", style="dim", justify="center")
+    console.print()
 
 
-if __name__ == "__main__":
-    show_banner()
+def show_version():
+    """Show version information"""
+    console.print(f"\n[cyan bold]{APP_NAME} v{VERSION}[/cyan bold]")
+    console.print(f"[dim]{TAGLINE}[/dim]\n")
