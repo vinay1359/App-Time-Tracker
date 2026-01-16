@@ -1,23 +1,28 @@
 """
-Data formatting utilities for CLI output
-Handles time formatting, percentages, progress bars, and colors
+Output Formatters for Trackly
+Clean, professional formatting utilities
 """
 
+from datetime import timedelta
+from typing import Dict, List
 from rich.console import Console
 from rich.table import Table
 from rich.progress import Progress, BarColumn, TextColumn
-from rich.text import Text
 from rich.panel import Panel
-from typing import Dict, List, Tuple
-import math
+from rich.text import Text
 
 console = Console()
 
 
-def format_time(seconds: float) -> str:
+def format_duration(seconds: float) -> str:
     """
-    Convert seconds to human-readable format
-    Examples: 3h 45m, 2m 30s, 45s
+    Format seconds into human-readable duration
+    
+    Args:
+        seconds: Duration in seconds
+    
+    Returns:
+        Formatted string (e.g., "2h 34m", "45m 12s", "23s")
     """
     if seconds < 60:
         return f"{int(seconds)}s"
@@ -39,253 +44,153 @@ def format_time(seconds: float) -> str:
 
 
 def format_percentage(value: float) -> str:
-    """Format percentage with 1 decimal place"""
-    return f"{value:.1f}%"
+    """Format percentage with color coding"""
+    if value >= 50:
+        return f"[red bold]{value:.1f}%[/red bold]"
+    elif value >= 25:
+        return f"[yellow]{value:.1f}%[/yellow]"
+    else:
+        return f"[green]{value:.1f}%[/green]"
 
 
-def create_progress_bar(percentage: float, width: int = 30) -> str:
+def create_app_table(apps: List[Dict], title: str = "Application Usage") -> Table:
     """
-    Create a Unicode progress bar
+    Create a formatted table of application usage
     
     Args:
-        percentage: Value from 0-100
-        width: Character width of the bar
-    
-    Returns:
-        Unicode progress bar string
-    """
-    filled = int((percentage / 100) * width)
-    bar = "█" * filled + "░" * (width - filled)
-    return bar
-
-
-def get_category_color(app_name: str) -> str:
-    """
-    Get color code for app based on category
-    
-    Returns:
-        Rich color name
-    """
-    app_lower = app_name.lower()
-    
-    # Development tools - blue
-    dev_apps = ["code", "visual studio", "rider", "pycharm", "webstorm", "android studio", 
-                "intellij", "eclipse", "sublime", "atom", "notepad++", "vim", "emacs"]
-    
-    # Browsers - cyan
-    browsers = ["chrome", "firefox", "edge", "safari", "opera", "brave"]
-    
-    # Communication - green
-    communication = ["slack", "teams", "discord", "zoom", "skype", "telegram", "whatsapp"]
-    
-    # Entertainment - magenta
-    entertainment = ["spotify", "youtube", "netflix", "vlc", "media player", "steam", "game"]
-    
-    # Productivity - yellow
-    productivity = ["excel", "word", "powerpoint", "notion", "obsidian", "evernote", "onenote"]
-    
-    for app in dev_apps:
-        if app in app_lower:
-            return "bright_blue"
-    
-    for app in browsers:
-        if app in app_lower:
-            return "cyan"
-    
-    for app in communication:
-        if app in app_lower:
-            return "green"
-    
-    for app in entertainment:
-        if app in app_lower:
-            return "magenta"
-    
-    for app in productivity:
-        if app in app_lower:
-            return "yellow"
-    
-    return "white"
-
-
-def create_app_table(app_data: List[Dict], show_bars: bool = True, max_rows: int = None) -> Table:
-    """
-    Create a rich table for application time data
-    
-    Args:
-        app_data: List of dicts with keys: app_name, time_seconds, percentage
-        show_bars: Whether to show progress bars
-        max_rows: Maximum number of rows to display
+        apps: List of app dictionaries with 'name', 'time', 'percentage'
+        title: Table title
     
     Returns:
         Rich Table object
     """
-    table = Table(show_header=True, header_style="bold cyan", border_style="dim")
+    table = Table(title=title, show_header=True, header_style="bold cyan")
     
-    table.add_column("Application", style="bold", width=25)
-    if show_bars:
-        table.add_column("Usage", width=35)
-    table.add_column("Time", justify="right", width=12)
-    table.add_column("%", justify="right", width=8)
+    table.add_column("Application", style="cyan", no_wrap=True)
+    table.add_column("Time", justify="right", style="green")
+    table.add_column("Percentage", justify="right")
+    table.add_column("Bar", width=30)
     
-    # Sort by time (descending)
-    sorted_data = sorted(app_data, key=lambda x: x.get('time_seconds', 0), reverse=True)
-    
-    # Limit rows if specified
-    if max_rows:
-        sorted_data = sorted_data[:max_rows]
-    
-    for app in sorted_data:
-        app_name = app.get('app_name', 'Unknown')
-        time_seconds = app.get('time_seconds', 0)
-        percentage = app.get('percentage', 0)
+    for app in apps:
+        name = app.get("name", "Unknown")
+        time_seconds = app.get("time", 0)
+        percentage = app.get("percentage", 0)
         
-        color = get_category_color(app_name)
+        # Create progress bar
+        bar_length = int(percentage / 100 * 30)
+        bar = "█" * bar_length + "░" * (30 - bar_length)
         
-        # Format cells
-        name_text = Text(app_name, style=color)
-        time_text = format_time(time_seconds)
-        pct_text = format_percentage(percentage)
-        
-        if show_bars:
-            bar = create_progress_bar(percentage, width=25)
-            bar_text = Text(bar, style=color) + Text(f" {pct_text}", style="dim")
-            table.add_row(name_text, bar_text, time_text, "")
-        else:
-            table.add_row(name_text, time_text, pct_text)
+        table.add_row(
+            name,
+            format_duration(time_seconds),
+            format_percentage(percentage),
+            bar
+        )
     
     return table
 
 
-def create_status_panel(
-    status: str,
-    total_time: float,
-    app_count: int,
-    current_app: str = None,
-    current_window: str = None,
-    is_paused: bool = False
-) -> Panel:
+def create_summary_panel(data: Dict) -> Panel:
     """
-    Create a status panel for the header
+    Create a summary panel with key statistics
+    
+    Args:
+        data: Dictionary with summary data
     
     Returns:
         Rich Panel object
     """
-    # Status indicator
-    if is_paused:
-        status_icon = "⏸️"
-        status_color = "yellow"
-        status_text = "Paused"
-    elif status == "tracking":
-        status_icon = "●"
-        status_color = "green"
-        status_text = "Tracking"
-    else:
-        status_icon = "○"
-        status_color = "red"
-        status_text = "Stopped"
+    total_time = data.get("total_time", 0)
+    app_count = data.get("app_count", 0)
+    date = data.get("date", "Unknown")
     
-    # Build status line
-    lines = []
+    summary_text = Text()
+    summary_text.append("📅 Date: ", style="bold")
+    summary_text.append(f"{date}\n", style="cyan")
     
-    status_line = Text()
-    status_line.append("Status: ", style="dim")
-    status_line.append(f"{status_icon} {status_text}", style=f"bold {status_color}")
-    status_line.append("  |  ", style="dim")
-    status_line.append("Total Today: ", style="dim")
-    status_line.append(format_time(total_time), style="bold cyan")
-    status_line.append("  |  ", style="dim")
-    status_line.append("Apps: ", style="dim")
-    status_line.append(str(app_count), style="bold")
+    summary_text.append("⏱️  Total Time: ", style="bold")
+    summary_text.append(f"{format_duration(total_time)}\n", style="green bold")
     
-    lines.append(status_line)
-    
-    # Current activity
-    if current_app and not is_paused:
-        activity_line = Text()
-        activity_line.append("Current: ", style="dim")
-        activity_line.append(current_app, style=f"bold {get_category_color(current_app)}")
-        if current_window:
-            # Truncate long window titles
-            window_display = current_window[:60] + "..." if len(current_window) > 60 else current_window
-            activity_line.append(f" - {window_display}", style="dim italic")
-        lines.append(activity_line)
-    
-    # Combine lines
-    content = Text("\n").join(lines)
+    summary_text.append("📱 Applications: ", style="bold")
+    summary_text.append(f"{app_count}", style="yellow")
     
     return Panel(
-        content,
-        border_style="bright_blue",
-        padding=(0, 1)
+        summary_text,
+        title="Summary",
+        border_style="cyan",
+        padding=(1, 2)
     )
 
 
-def create_help_text() -> Text:
-    """Create help text for keyboard shortcuts"""
-    help_text = Text()
-    help_text.append("\n[Commands] ", style="bold cyan")
-    help_text.append("[p]", style="yellow")
-    help_text.append("ause  ", style="dim")
-    help_text.append("[r]", style="yellow")
-    help_text.append("esume  ", style="dim")
-    help_text.append("[h]", style="yellow")
-    help_text.append("istory  ", style="dim")
-    help_text.append("[g]", style="yellow")
-    help_text.append("oals  ", style="dim")
-    help_text.append("[e]", style="yellow")
-    help_text.append("xport  ", style="dim")
-    help_text.append("[q]", style="yellow")
-    help_text.append("uit", style="dim")
-    
-    return help_text
-
-
-def create_summary_cards(total_time: float, app_count: int, top_app: str = None, top_time: float = 0) -> Table:
+def create_status_panel(status: Dict) -> Panel:
     """
-    Create summary statistics cards
+    Create a status panel showing current tracking state
+    
+    Args:
+        status: Status dictionary from tracker
     
     Returns:
-        Rich Table with summary stats
+        Rich Panel object
     """
-    table = Table.grid(padding=1)
-    table.add_column(justify="center")
-    table.add_column(justify="center")
-    table.add_column(justify="center")
+    is_running = status.get("is_running", False)
+    is_paused = status.get("is_paused", False)
     
-    # Total Time Card
-    time_panel = Panel(
-        Text(format_time(total_time), style="bold bright_cyan", justify="center") + 
-        Text("\nTotal Time", style="dim", justify="center"),
-        border_style="cyan",
-        width=20
-    )
+    if not is_running:
+        text = Text("⭕ Tracking is not active", style="yellow")
+        return Panel(text, title="Status", border_style="yellow")
     
-    # App Count Card
-    count_panel = Panel(
-        Text(str(app_count), style="bold bright_green", justify="center") + 
-        Text("\nApplications", style="dim", justify="center"),
-        border_style="green",
-        width=20
-    )
+    status_text = Text()
     
-    # Top App Card
-    if top_app:
-        top_text = Text(top_app[:15], style=f"bold {get_category_color(top_app)}", justify="center")
-        top_text.append(f"\n{format_time(top_time)}", style="dim")
-        top_panel = Panel(
-            top_text,
-            title="Most Used",
-            border_style="magenta",
-            width=20
-        )
+    # Status indicator
+    if is_paused:
+        status_text.append("⏸️  PAUSED\n\n", style="yellow bold")
     else:
-        top_panel = Panel(
-            Text("N/A", style="dim", justify="center"),
-            title="Most Used",
-            border_style="dim",
-            width=20
-        )
+        status_text.append("✅ TRACKING ACTIVE\n\n", style="green bold")
     
-    table.add_row(time_panel, count_panel, top_panel)
+    # Session duration
+    session_duration = status.get("session_duration", 0)
+    status_text.append("Session: ", style="bold")
+    status_text.append(f"{format_duration(session_duration)}\n", style="cyan")
     
-    return table
+    # Current app
+    current_app = status.get("current_app", "None")
+    current_app_duration = status.get("current_app_duration", 0)
+    
+    status_text.append("Current App: ", style="bold")
+    status_text.append(f"{current_app} ", style="cyan")
+    status_text.append(f"({format_duration(current_app_duration)})\n", style="dim")
+    
+    # Today's stats
+    total_time = status.get("total_time_today", 0)
+    apps_count = status.get("apps_tracked_today", 0)
+    
+    status_text.append("Today: ", style="bold")
+    status_text.append(f"{format_duration(total_time)} ", style="green")
+    status_text.append(f"across {apps_count} apps", style="dim")
+    
+    return Panel(
+        status_text,
+        title="Tracking Status",
+        border_style="green" if not is_paused else "yellow",
+        padding=(1, 2)
+    )
+
+
+def print_success(message: str):
+    """Print success message"""
+    console.print(f"\n[green]✓[/green] {message}\n")
+
+
+def print_error(message: str):
+    """Print error message"""
+    console.print(f"\n[red]✗[/red] {message}\n")
+
+
+def print_warning(message: str):
+    """Print warning message"""
+    console.print(f"\n[yellow]⚠[/yellow] {message}\n")
+
+
+def print_info(message: str):
+    """Print info message"""
+    console.print(f"\n[cyan]ℹ[/cyan] {message}\n")

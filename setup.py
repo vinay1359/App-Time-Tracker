@@ -1,6 +1,6 @@
 """
-Setup script for Time CLI
-Allows installation via pip install
+Setup script for Trackly
+Professional time tracking for developers
 """
 
 from setuptools import setup, find_packages
@@ -13,15 +13,15 @@ if readme_file.exists():
     long_description = readme_file.read_text(encoding='utf-8')
 
 setup(
-    name="time-tracker-cli",
+    name="trackly",
     version="1.0.0",
-    author="Vinay b",
-    description="Time - Professional time tracking for developers. Private, local, and simple.",
+    author="Your Name",
+    description="Trackly - Professional time tracking for developers. Private, local, and simple.",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/Time",
+    url="https://github.com/yourusername/trackly",
     packages=['backend', 'cli'],
-    py_modules=['cli_app'],
+    py_modules=['trackly'],
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
@@ -32,6 +32,7 @@ setup(
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
         "Operating System :: Microsoft :: Windows",
     ],
     python_requires=">=3.8",
@@ -41,12 +42,11 @@ setup(
         "pywin32>=305",
         "keyboard>=0.13.5",
         "rich>=13.0.0",
-        "click>=8.0.0",
         "python-dateutil>=2.8.0",
     ],
     entry_points={
         "console_scripts": [
-            "time=cli_app:main",
+            "trackly=trackly:main",
         ],
     },
     include_package_data=True,

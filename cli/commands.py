@@ -1,379 +1,456 @@
 """
-Command handlers for CLI operations
-Implements all command-line operations for Time
+Command Handlers for Trackly
+Implements all CLI commands with clean, professional output
 """
 
 import sys
-import json
-import csv
-from pathlib import Path
-from datetime import datetime, timedelta
-from typing import Optional, List, Dict
+import subprocess
+from datetime import datetime
+from typing import Optional
 from rich.console import Console
-from rich.prompt import Confirm, Prompt
+from rich.table import Table
+from rich.panel import Panel
+from rich.prompt import Confirm
 
-from .views import TodayView, HistoryView, GoalsView, ReportsView, HelpView
-from .formatters import format_time
+from .formatters import (
+    format_duration, create_app_table, create_summary_panel,
+    create_status_panel, print_success, print_error, 
+    print_warning, print_info
+)
+from .banner import show_banner, VERSION
 
 console = Console()
 
 
 class CommandHandler:
-    """Handles all CLI commands"""
+    """Handles all CLI commands for Trackly"""
     
-    def __init__(self, tracker, data_manager):
+    def __init__(self, tracker, storage, process_mgr):
         """
         Initialize command handler
         
         Args:
-            tracker: BackendTracker instance
-            data_manager: DataManager instance
+            tracker: TimeTracker instance
+            storage: DataStorage instance
+            process_mgr: ProcessManager instance
         """
         self.tracker = tracker
-        self.data_manager = data_manager
+        self.storage = storage
+        self.process_mgr = process_mgr
     
-    def start_tracking(self):
-        """Start the time tracker"""
-        if hasattr(self.tracker, 'tracking') and self.tracker.tracking:
-            console.print("[yellow]Warning: Tracking is already running[/yellow]")
-            return
+    def start(self):
+        """Start tracking in background"""
+        show_banner()
         
-        try:
-            self.tracker.start_tracking()
-            console.print("[green]Tracking started successfully[/green]")
-            console.print("[dim]Run 'time' to open the live dashboard[/dim]")
-        except Exception as e:
-            console.print(f"[red]Error starting tracker: {str(e)}[/red]")
-    
-    def stop_tracking(self):
-        """Stop the time tracker"""
-        if hasattr(self.tracker, 'tracking') and not self.tracker.tracking:
-            console.print("[yellow]⚠️  Tracking is not running[/yellow]")
-            return
-        
-        try:
-            self.tracker.stop()
-            console.print("[green]✓ Tracking stopped[/green]")
-        except Exception as e:
-            console.print(f"[red]✗ Error stopping tracker: {str(e)}[/red]")
-    
-    def pause_tracking(self):
-        """Pause time tracking"""
-        try:
-            self.tracker.toggle_pause()
+        # Check if already running
+        if self.process_mgr.is_running():
+            print_warning("Tracking is already running!")
             
-            if hasattr(self.tracker, 'paused'):
-                if self.tracker.paused:
-                    console.print("[yellow]⏸️  Tracking paused[/yellow]")
-                else:
-                    console.print("[green]▶️  Tracking resumed[/green]")
-            else:
-                console.print("[green]✓ Pause toggled[/green]")
+            # Show current status
+            info = self.process_mgr.get_process_info()
+            if info:
+                console.print(f"[dim]Running for: {format_duration(info['uptime_seconds'])}[/dim]")
+                console.print(f"[dim]PID: {info['pid']}[/dim]\n")
+            
+            console.print("[cyan]Run 'trackly status' to see details[/cyan]")
+            console.print("[cyan]Run 'trackly stop' to stop tracking[/cyan]\n")
+            return
+        
+        # Spawn detached background process
+        import os
+        from pathlib import Path
+        
+        # Get path to daemon script
+        daemon_script = Path(__file__).parent.parent / "trackly_daemon.py"
+        
+        # Spawn detached process (Windows)
+        try:
+            # Use pythonw to run without console window
+            python_exe = sys.executable.replace("python.exe", "pythonw.exe")
+            if not os.path.exists(python_exe):
+                python_exe = sys.executable
+            
+            # Start detached process
+            CREATE_NEW_PROCESS_GROUP = 0x00000200
+            DETACHED_PROCESS = 0x00000008
+            
+            subprocess.Popen(
+                [python_exe, str(daemon_script)],
+                creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                close_fds=True
+            )
+            
+            # Wait a moment for daemon to start
+            import time
+            time.sleep(1)
+            
+            # Verify it started
+            if not self.process_mgr.is_running():
+                print_error("Failed to start tracking daemon")
+                return
+            
+            print_success("Tracking started in background")
+            
+            # Show important information
+            console.print("[yellow bold]⚠️  IMPORTANT:[/yellow bold]")
+            console.print("  • Tracker is now running in the background")
+            console.print("  • It will continue even if you close this window")
+            console.print("  • Your activity is being monitored and saved locally\n")
+            
+            console.print("[cyan]Commands:[/cyan]")
+            console.print("  [green]trackly status[/green]  - Check tracking status")
+            console.print("  [green]trackly today[/green]   - View today's summary")
+            console.print("  [green]trackly stop[/green]    - Stop tracking\n")
+            
+            # Show PID
+            pid = self.process_mgr.get_running_pid()
+            if pid:
+                console.print(f"[dim]Background process PID: {pid}[/dim]\n")
         
         except Exception as e:
-            console.print(f"[red]✗ Error toggling pause: {str(e)}[/red]")
+            print_error(f"Failed to start background process: {e}")
+            console.print("[dim]Try running: python trackly_daemon.py[/dim]\n")
     
-    def resume_tracking(self):
-        """Resume tracking if paused"""
-        try:
-            if hasattr(self.tracker, 'paused') and self.tracker.paused:
-                self.tracker.toggle_pause()
-                console.print("[green]▶️  Tracking resumed[/green]")
-            else:
-                console.print("[yellow]⚠️  Tracking is not paused[/yellow]")
-        except Exception as e:
-            console.print(f"[red]✗ Error resuming: {str(e)}[/red]")
+    def stop(self):
+        """Stop tracking"""
+        # Check if daemon is running
+        if not self.process_mgr.is_running():
+            print_warning("Tracking is not currently active")
+            console.print("[dim]Run 'trackly start' to begin tracking[/dim]\n")
+            return
+        
+        # Get process info before stopping
+        proc_info = self.process_mgr.get_process_info()
+        uptime = proc_info.get("uptime_seconds", 0) if proc_info else 0
+        
+        # Load today's data before stopping
+        today_data = self.storage.load_today()
+        total_tracked = sum(today_data.values()) if today_data else 0
+        apps_count = len(today_data) if today_data else 0
+        
+        # Stop the daemon process
+        success = self.process_mgr.stop_running_process()
+        
+        if not success:
+            print_error("Failed to stop tracking process")
+            return
+        
+        print_success("Tracking stopped")
+        
+        # Show session summary
+        console.print("[cyan bold]Session Summary:[/cyan bold]\n")
+        
+        console.print(f"  Session Duration: [green]{format_duration(uptime)}[/green]")
+        console.print(f"  Time Tracked: [green]{format_duration(total_tracked)}[/green]")
+        console.print(f"  Applications: [yellow]{apps_count}[/yellow]\n")
+        
+        # Show top apps
+        if today_data:
+            sorted_apps = sorted(today_data.items(), key=lambda x: x[1], reverse=True)
+            console.print("[cyan]Top Applications:[/cyan]")
+            for i, (app_name, app_time) in enumerate(sorted_apps[:3], 1):
+                console.print(f"  {i}. {app_name} - {format_duration(app_time)}")
+            console.print()
+        
+        console.print("[dim]Data saved to local storage[/dim]\n")
     
-    def show_status(self):
+    def status(self):
         """Show current tracking status"""
-        console.print("\n[bold cyan]📊 Tracker Status[/bold cyan]\n")
+        # Check if daemon process is running
+        proc_info = self.process_mgr.get_process_info()
+        is_daemon_running = self.process_mgr.is_running()
         
-        try:
-            # Tracking state
-            is_tracking = getattr(self.tracker, 'tracking', False)
-            is_paused = getattr(self.tracker, 'paused', False)
-            
-            status_icon = "●" if is_tracking else "○"
-            status_text = "Running" if is_tracking else "Stopped"
-            status_color = "green" if is_tracking else "red"
-            
-            console.print(f"  Status: [{status_color}]{status_icon} {status_text}[/{status_color}]")
-            
-            if is_paused:
-                console.print("  [yellow]⏸️  Currently paused[/yellow]")
-            
-            # Current activity
-            current_app = getattr(self.tracker, 'current_app', None)
-            current_window = getattr(self.tracker, 'current_window', None)
-            
-            if current_app and is_tracking and not is_paused:
-                console.print(f"  Current App: [cyan]{current_app}[/cyan]")
-                if current_window:
-                    window_display = current_window[:50] + "..." if len(current_window) > 50 else current_window
-                    console.print(f"  Window: [dim]{window_display}[/dim]")
-            
-            # Today's stats
-            data = self.data_manager.get_today_data()
-            apps_data = data.get('apps', {})
-            total_time = sum(apps_data.values())
-            
-            console.print(f"\n  Total Today: [bold]{format_time(total_time)}[/bold]")
-            console.print(f"  Applications Tracked: [bold]{len(apps_data)}[/bold]")
-            
+        if is_daemon_running and proc_info:
+            # Daemon is running - show its status
             console.print()
-        
-        except Exception as e:
-            console.print(f"[red]✗ Error getting status: {str(e)}[/red]")
+            
+            # Create status text
+            from rich.text import Text
+            status_text = Text()
+            status_text.append("✅ TRACKING ACTIVE\n\n", style="green bold")
+            
+            # Session info
+            uptime = proc_info.get("uptime_seconds", 0)
+            status_text.append("Session: ", style="bold")
+            status_text.append(f"{format_duration(uptime)}\n", style="cyan")
+            
+            # Load today's data to show current app
+            today_data = self.storage.load_today()
+            if today_data:
+                total_time = sum(today_data.values())
+                app_count = len(today_data)
+                
+                status_text.append("Today: ", style="bold")
+                status_text.append(f"{format_duration(total_time)} ", style="green")
+                status_text.append(f"across {app_count} apps", style="dim")
+            
+            panel = Panel(
+                status_text,
+                title="Tracking Status",
+                border_style="green",
+                padding=(1, 2)
+            )
+            console.print(panel)
+            
+            # Show process info
+            console.print(f"\n[dim]Process ID: {proc_info['pid']}[/dim]")
+            console.print(f"[dim]CPU: {proc_info['cpu_percent']:.1f}% | Memory: {proc_info['memory_mb']:.1f} MB[/dim]\n")
+            
+            # Show helpful commands
+            console.print("[cyan]Commands:[/cyan]")
+            console.print("  [green]trackly today[/green]   - View today's summary")
+            console.print("  [green]trackly stop[/green]    - Stop tracking\n")
+        else:
+            # Not running
+            console.print()
+            from rich.text import Text
+            text = Text("⭕ Tracking is not active", style="yellow")
+            panel = Panel(text, title="Status", border_style="yellow")
+            console.print(panel)
+            console.print("\n[cyan]Run 'trackly start' to begin tracking[/cyan]\n")
     
-    def show_today(self, detailed: bool = True):
-        """Show today's tracking data"""
-        try:
-            data = self.data_manager.get_today_data()
-            apps_data = data.get('apps', {})
-            
-            # Convert to list format
-            app_list = []
-            total_time = 0
-            
-            for app_name, time_seconds in apps_data.items():
-                total_time += time_seconds
-            
-            for app_name, time_seconds in apps_data.items():
-                percentage = (time_seconds / total_time * 100) if total_time > 0 else 0
-                app_list.append({
-                    'app_name': app_name,
-                    'time_seconds': time_seconds,
-                    'percentage': percentage
-                })
-            
-            # Get current state
-            current_app = getattr(self.tracker, 'current_app', None)
-            current_window = getattr(self.tracker, 'current_window', None)
-            is_paused = getattr(self.tracker, 'paused', False)
-            
-            # Format for view
-            today_data = {
-                'date': datetime.now().strftime('%Y-%m-%d'),
-                'apps': app_list,
-                'total_time': total_time,
-                'is_paused': is_paused,
-                'current_app': current_app,
-                'current_window': current_window
+    def today(self):
+        """Show today's summary"""
+        # Load today's data from storage
+        today_data = self.storage.load_today()
+        
+        console.print()
+        
+        if not today_data:
+            print_info("No tracking data for today yet")
+            console.print("[dim]Run 'trackly start' to begin tracking[/dim]\n")
+            return
+        
+        # Calculate totals
+        total_time = sum(today_data.values())
+        app_count = len(today_data)
+        
+        # Create summary
+        from datetime import datetime
+        summary = {
+            "date": datetime.now().strftime("%Y-%m-%d"),
+            "total_time": total_time,
+            "app_count": app_count
+        }
+        
+        # Show summary panel
+        panel = create_summary_panel(summary)
+        console.print(panel)
+        
+        # Create apps list with percentages
+        apps = [
+            {
+                "name": app,
+                "time": time_spent,
+                "percentage": (time_spent / total_time * 100) if total_time > 0 else 0
             }
-            
-            TodayView.render(today_data, detailed=detailed)
+            for app, time_spent in today_data.items()
+        ]
         
-        except Exception as e:
-            console.print(f"[red]✗ Error loading today's data: {str(e)}[/red]")
+        # Sort by time
+        apps.sort(key=lambda x: x["time"], reverse=True)
+        
+        # Create and display table
+        table = create_app_table(apps, title="Today's Activity")
+        console.print()
+        console.print(table)
+        console.print()
     
-    def show_history(self, date: Optional[str] = None):
-        """
-        Show historical tracking data
-        
-        Args:
-            date: Date string in YYYY-MM-DD format, or None to show available dates
-        """
-        try:
-            if not date:
-                # Show available dates
-                dates = self.data_manager.get_all_dates()
-                
-                if not dates:
-                    console.print("\n[yellow]No historical data available yet[/yellow]\n")
-                    return
-                
-                console.print(f"\n[bold cyan]📅 Available Dates ({len(dates)} days)[/bold cyan]\n")
-                
-                # Group by month
-                from collections import defaultdict
-                by_month = defaultdict(list)
-                
-                for date_str in sorted(dates, reverse=True):
-                    try:
-                        date_obj = datetime.strptime(date_str, '%Y-%m-%d')
-                        month_key = date_obj.strftime('%Y-%m')
-                        by_month[month_key].append(date_str)
-                    except:
-                        continue
-                
-                # Display by month
-                for month_key in sorted(by_month.keys(), reverse=True):
-                    month_dates = by_month[month_key]
-                    month_name = datetime.strptime(month_key, '%Y-%m').strftime('%B %Y')
-                    
-                    console.print(f"[bold]{month_name}[/bold]")
-                    for date_str in sorted(month_dates, reverse=True):
-                        console.print(f"  [cyan]{date_str}[/cyan]")
-                    console.print()
-                
-                console.print("[dim]Use 'time history YYYY-MM-DD' to view a specific date[/dim]\n")
-                return
-            
+    def history(self, date: Optional[str] = None):
+        """Show historical data"""
+        if date:
             # Show specific date
-            data = self.data_manager.get_date_data(date)
+            data = self.storage.load_date(date)
             
-            if not data or not data.get('apps'):
-                console.print(f"\n[yellow]No data found for {date}[/yellow]\n")
+            if not data:
+                print_error(f"No data found for {date}")
+                console.print("[dim]Available dates:[/dim]")
+                self._show_available_dates()
                 return
-            
-            # Convert to list format
-            apps_data = data.get('apps', {})
-            app_list = []
-            total_time = 0
-            
-            for app_name, time_seconds in apps_data.items():
-                total_time += time_seconds
-            
-            for app_name, time_seconds in apps_data.items():
-                percentage = (time_seconds / total_time * 100) if total_time > 0 else 0
-                app_list.append({
-                    'app_name': app_name,
-                    'time_seconds': time_seconds,
-                    'percentage': percentage
-                })
-            
-            history_data = {
-                'date': date,
-                'apps': app_list,
-                'total_time': total_time
-            }
-            
-            HistoryView.render(history_data, date)
-        
-        except Exception as e:
-            console.print(f"[red]✗ Error loading history: {str(e)}[/red]")
-    
-    def show_goals(self):
-        """Display goals and limits"""
-        try:
-            goals_data = self.data_manager.get_goals()
-            GoalsView.render(goals_data)
-        except Exception as e:
-            console.print(f"[red]✗ Error loading goals: {str(e)}[/red]")
-    
-    def generate_report(self, days: int = 7):
-        """
-        Generate a summary report
-        
-        Args:
-            days: Number of days to include in report
-        """
-        try:
-            console.print(f"\n[dim]Generating {days}-day report...[/dim]\n")
-            
-            # Get date range
-            end_date = datetime.now()
-            start_date = end_date - timedelta(days=days-1)
-            
-            # Aggregate data
-            all_apps = {}
-            days_tracked = 0
-            total_time = 0
-            
-            current_date = start_date
-            while current_date <= end_date:
-                date_str = current_date.strftime('%Y-%m-%d')
-                data = self.data_manager.get_date_data(date_str)
-                
-                if data and data.get('apps'):
-                    days_tracked += 1
-                    apps = data.get('apps', {})
-                    
-                    for app_name, time_seconds in apps.items():
-                        all_apps[app_name] = all_apps.get(app_name, 0) + time_seconds
-                        total_time += time_seconds
-                
-                current_date += timedelta(days=1)
-            
-            # Convert to list
-            app_list = []
-            for app_name, time_seconds in all_apps.items():
-                percentage = (time_seconds / total_time * 100) if total_time > 0 else 0
-                app_list.append({
-                    'app_name': app_name,
-                    'time_seconds': time_seconds,
-                    'percentage': percentage
-                })
-            
-            report_data = {
-                'total_time': total_time,
-                'days_tracked': days_tracked,
-                'apps': app_list
-            }
-            
-            ReportsView.render_summary(report_data, days=days)
-        
-        except Exception as e:
-            console.print(f"[red]✗ Error generating report: {str(e)}[/red]")
-    
-    def export_data(self, format: str = 'json', output_file: Optional[str] = None):
-        """
-        Export tracking data to file
-        
-        Args:
-            format: Export format ('json' or 'csv')
-            output_file: Output file path (optional)
-        """
-        try:
-            console.print(f"\n[dim]Exporting data as {format.upper()}...[/dim]\n")
-            
-            # Get all dates
-            dates = self.data_manager.get_all_dates()
-            
-            if not dates:
-                console.print("[yellow]No data to export[/yellow]\n")
-                return
-            
-            # Default output file
-            if not output_file:
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                output_file = f"timetracker_export_{timestamp}.{format}"
-            
-            # Collect all data
-            all_data = {}
-            for date in dates:
-                data = self.data_manager.get_date_data(date)
-                if data:
-                    all_data[date] = data.get('apps', {})
-            
-            # Export based on format
-            output_path = Path(output_file)
-            
-            if format.lower() == 'json':
-                with open(output_path, 'w') as f:
-                    json.dump(all_data, f, indent=2)
-                console.print(f"[green]✓ Data exported to {output_path}[/green]")
-            
-            elif format.lower() == 'csv':
-                # Flatten data for CSV
-                rows = []
-                for date, apps in all_data.items():
-                    for app, seconds in apps.items():
-                        rows.append({
-                            'date': date,
-                            'application': app,
-                            'time_seconds': seconds,
-                            'time_formatted': format_time(seconds)
-                        })
-                
-                with open(output_path, 'w', newline='') as f:
-                    if rows:
-                        writer = csv.DictWriter(f, fieldnames=['date', 'application', 'time_seconds', 'time_formatted'])
-                        writer.writeheader()
-                        writer.writerows(rows)
-                
-                console.print(f"[green]✓ Data exported to {output_path}[/green]")
-                console.print(f"[dim]Total records: {len(rows)}[/dim]")
-            
-            else:
-                console.print(f"[red]✗ Unsupported format: {format}[/red]")
-                console.print("[dim]Supported formats: json, csv[/dim]")
             
             console.print()
+            
+            # Show summary
+            panel = create_summary_panel(data)
+            console.print(panel)
+            
+            # Show apps
+            apps = [
+                {
+                    "name": app,
+                    "time": info["time"],
+                    "percentage": info["percentage"]
+                }
+                for app, info in data.get("apps", {}).items()
+            ]
+            
+            # Sort by time
+            apps.sort(key=lambda x: x["time"], reverse=True)
+            
+            table = create_app_table(apps, title=f"Activity for {date}")
+            console.print()
+            console.print(table)
+            console.print()
+        
+        else:
+            # Show list of available dates
+            self._show_available_dates()
+    
+    def _show_available_dates(self):
+        """Show list of available dates"""
+        dates = self.storage.get_all_dates()
+        
+        if not dates:
+            print_info("No tracking history yet")
+            console.print("[dim]Run 'trackly start' to begin tracking[/dim]\n")
+            return
+        
+        console.print("\n[cyan bold]Available Dates:[/cyan bold]\n")
+        
+        for date in dates[:10]:  # Show last 10 dates
+            data = self.storage.load_date(date)
+            if data:
+                total_time = data.get("total_time", 0)
+                app_count = data.get("app_count", 0)
+                
+                console.print(f"  [green]{date}[/green] - {format_duration(total_time)} across {app_count} apps")
+        
+        if len(dates) > 10:
+            console.print(f"\n[dim]... and {len(dates) - 10} more dates[/dim]")
+        
+        console.print("\n[cyan]View specific date:[/cyan]")
+        console.print("  [green]trackly history YYYY-MM-DD[/green]\n")
+    
+    def summary(self):
+        """Show summary by application"""
+        # Get all-time app summary
+        app_totals = self.storage.get_app_summary()
+        
+        if not app_totals:
+            print_info("No tracking data available")
+            console.print("[dim]Run 'trackly start' to begin tracking[/dim]\n")
+            return
+        
+        # Calculate total
+        total_time = sum(app_totals.values())
+        
+        # Create app list with percentages
+        apps = [
+            {
+                "name": app,
+                "time": time_spent,
+                "percentage": (time_spent / total_time * 100) if total_time > 0 else 0
+            }
+            for app, time_spent in app_totals.items()
+        ]
+        
+        # Sort by time
+        apps.sort(key=lambda x: x["time"], reverse=True)
+        
+        console.print()
+        console.print(f"[cyan bold]All-Time Summary[/cyan bold]")
+        console.print(f"[dim]Total tracked: {format_duration(total_time)}[/dim]\n")
+        
+        # Show top 20 apps
+        table = create_app_table(apps[:20], title="Application Summary (All Time)")
+        console.print(table)
+        
+        if len(apps) > 20:
+            console.print(f"\n[dim]... and {len(apps) - 20} more applications[/dim]\n")
+        else:
+            console.print()
+    
+    def export(self, output_file: Optional[str] = None):
+        """Export all data to JSON"""
+        try:
+            file_path = self.storage.export_all(output_file)
+            
+            print_success(f"Data exported successfully")
+            console.print(f"[cyan]File:[/cyan] {file_path}\n")
+            
+            # Show file info
+            import os
+            file_size = os.path.getsize(file_path)
+            console.print(f"[dim]Size: {file_size / 1024:.1f} KB[/dim]\n")
         
         except Exception as e:
-            console.print(f"[red]✗ Error exporting data: {str(e)}[/red]")
+            print_error(f"Export failed: {str(e)}")
     
-    def show_help(self):
-        """Display help information"""
-        HelpView.render()
+    def clear(self):
+        """Clear all tracking data"""
+        console.print()
+        console.print("[yellow bold]⚠️  WARNING:[/yellow bold]")
+        console.print("This will permanently delete ALL tracking data.\n")
+        
+        # Show what will be deleted
+        storage_info = self.storage.get_storage_info()
+        console.print(f"[dim]Location: {storage_info.get('location')}[/dim]")
+        console.print(f"[dim]Files: {storage_info.get('file_count', 0)}[/dim]")
+        console.print(f"[dim]Size: {storage_info.get('total_size_mb', 0)} MB[/dim]\n")
+        
+        # Confirm
+        if not Confirm.ask("[red]Are you sure you want to delete all data?[/red]", default=False):
+            print_info("Clear cancelled")
+            return
+        
+        # Double confirm
+        if not Confirm.ask("[red bold]Really delete everything? This cannot be undone![/red bold]", default=False):
+            print_info("Clear cancelled")
+            return
+        
+        # Clear data
+        success = self.storage.clear_all_data()
+        
+        if success:
+            print_success("All tracking data has been deleted")
+        else:
+            print_error("Failed to clear data")
+    
+    def help(self):
+        """Show help information"""
+        show_banner()
+        
+        console.print("[cyan bold]Available Commands:[/cyan bold]\n")
+        
+        # Create commands table
+        table = Table(show_header=False, box=None, padding=(0, 2))
+        table.add_column("Command", style="green")
+        table.add_column("Description", style="dim")
+        
+        commands = [
+            ("trackly start", "Start tracking in background"),
+            ("trackly stop", "Stop tracking and save data"),
+            ("trackly status", "Check if tracking is active"),
+            ("trackly today", "View today's summary"),
+            ("trackly history", "List all tracked dates"),
+            ("trackly history DATE", "View specific date (YYYY-MM-DD)"),
+            ("trackly summary", "Summary by application (all time)"),
+            ("trackly export", "Export all data to JSON"),
+            ("trackly clear", "Delete all tracking data"),
+            ("trackly help", "Show this help message"),
+            ("trackly version", "Show version information"),
+        ]
+        
+        for cmd, desc in commands:
+            table.add_row(cmd, desc)
+        
+        console.print(table)
+        
+        console.print("\n[cyan bold]Examples:[/cyan bold]\n")
+        console.print("  [green]trackly start[/green]              # Start tracking")
+        console.print("  [green]trackly status[/green]             # Check status")
+        console.print("  [green]trackly today[/green]              # View today")
+        console.print("  [green]trackly history 2026-01-15[/green] # View specific date")
+        console.print("  [green]trackly export[/green]             # Export data\n")
+        
+        console.print("[yellow bold]⚠️  Background Tracking:[/yellow bold]")
+        console.print("  Once started, tracking runs as a background process.")
+        console.print("  It continues even if you close the terminal.")
+        console.print("  Use 'trackly stop' to stop tracking.\n")
+        
+        console.print("[cyan]Data Location:[/cyan]")
+        storage_info = self.storage.get_storage_info()
+        console.print(f"  {storage_info.get('location', 'Unknown')}\n")
