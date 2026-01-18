@@ -78,6 +78,9 @@ def main():
         elif command in ["clear", "reset"]:
             handler.clear()
         
+        elif command in ["sysinfo", "system", "platform"]:
+            handler.sysinfo()
+        
         elif command in ["help", "--help", "-h"]:
             handler.help()
         
@@ -107,7 +110,7 @@ def suggest_command(cmd: str):
     
     valid_commands = [
         "start", "stop", "status", "today", "history", 
-        "summary", "export", "clear", "help", "version"
+        "summary", "export", "clear", "sysinfo", "help", "version"
     ]
     
     suggestions = get_close_matches(cmd, valid_commands, n=3, cutoff=0.6)

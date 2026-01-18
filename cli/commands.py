@@ -58,30 +58,44 @@ class CommandHandler:
         
         # Spawn detached background process
         import os
+        import platform
         from pathlib import Path
         
         # Get path to daemon script
         daemon_script = Path(__file__).parent.parent / "trackly_daemon.py"
         
-        # Spawn detached process (Windows)
+        # Spawn detached process (cross-platform)
         try:
-            # Use pythonw to run without console window
-            python_exe = sys.executable.replace("python.exe", "pythonw.exe")
-            if not os.path.exists(python_exe):
-                python_exe = sys.executable
+            system = platform.system().lower()
             
-            # Start detached process
-            CREATE_NEW_PROCESS_GROUP = 0x00000200
-            DETACHED_PROCESS = 0x00000008
-            
-            subprocess.Popen(
-                [python_exe, str(daemon_script)],
-                creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL,
-                close_fds=True
-            )
+            if system == 'windows':
+                # Windows: Use pythonw to run without console window
+                python_exe = sys.executable.replace("python.exe", "pythonw.exe")
+                if not os.path.exists(python_exe):
+                    python_exe = sys.executable
+                
+                # Start detached process
+                CREATE_NEW_PROCESS_GROUP = 0x00000200
+                DETACHED_PROCESS = 0x00000008
+                
+                subprocess.Popen(
+                    [python_exe, str(daemon_script)],
+                    creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL,
+                    close_fds=True
+                )
+            else:
+                # Linux/Unix: Use nohup and background process
+                subprocess.Popen(
+                    [sys.executable, str(daemon_script)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL,
+                    start_new_session=True,  # Detach from parent session
+                    close_fds=True
+                )
             
             # Wait a moment for daemon to start
             import time
@@ -430,6 +444,7 @@ class CommandHandler:
             ("trackly summary", "Summary by application (all time)"),
             ("trackly export", "Export all data to JSON"),
             ("trackly clear", "Delete all tracking data"),
+            ("trackly sysinfo", "Show system and platform information"),
             ("trackly help", "Show this help message"),
             ("trackly version", "Show version information"),
         ]
@@ -454,3 +469,51 @@ class CommandHandler:
         console.print("[cyan]Data Location:[/cyan]")
         storage_info = self.storage.get_storage_info()
         console.print(f"  {storage_info.get('location', 'Unknown')}\n")
+    
+    def sysinfo(self):
+        """Show system information and platform details"""
+        from backend.platform_utils import get_platform, check_platform_dependencies, get_data_directory
+        import platform as plat
+        
+        console.print()
+        console.print("[cyan bold]System Information:[/cyan bold]\n")
+        
+        # Platform info
+        system = get_platform()
+        console.print(f"  [green]Platform:[/green] {system.capitalize()}")
+        console.print(f"  [green]OS:[/green] {plat.system()} {plat.release()}")
+        console.print(f"  [green]Python:[/green] {plat.python_version()}")
+        
+        # Display server (Linux only)
+        if system == 'linux':
+            import os
+            session_type = os.getenv('XDG_SESSION_TYPE', 'unknown')
+            console.print(f"  [green]Display Server:[/green] {session_type}")
+        
+        console.print()
+        
+        # Check dependencies
+        deps_ok, deps_msg = check_platform_dependencies()
+        
+        if deps_ok:
+            console.print("[green]✓ All platform dependencies available[/green]")
+        else:
+            console.print("[yellow]⚠ Missing dependencies:[/yellow]")
+            console.print(f"[dim]{deps_msg}[/dim]")
+        
+        console.print()
+        
+        # Data directory
+        data_dir = get_data_directory()
+        console.print(f"[cyan]Data Directory:[/cyan]")
+        console.print(f"  {data_dir}")
+        
+        # Storage info
+        storage_info = self.storage.get_storage_info()
+        if storage_info.get('exists'):
+            console.print(f"\n[cyan]Storage Stats:[/cyan]")
+            console.print(f"  Files: {storage_info.get('file_count', 0)}")
+            console.print(f"  Size: {storage_info.get('total_size_mb', 0):.2f} MB")
+        
+        console.print()
+
