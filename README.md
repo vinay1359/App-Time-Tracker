@@ -2,7 +2,9 @@
 
 **Professional Time Tracking for Developers**
 
-A clean, private, and professional command-line tool for tracking your application usage on Windows. Built for developers who value privacy, simplicity, and control.
+A clean, private, and professional command-line tool for tracking your application usage on **Windows and Linux**. Built for developers who value privacy, simplicity, and control.
+
+> 🐧 **Linux Users**: See [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed Linux installation instructions.
 
 
 ## ✨ Features
@@ -20,40 +22,52 @@ A clean, private, and professional command-line tool for tracking your applicati
 
 ### Prerequisites
 - Python 3.8 or higher
-- Windows OS
+- **Windows** or **Linux** OS
 - pip (Python package manager)
+- **Linux only**: xdotool and xprop (for X11) - see [LINUX_GUIDE.md](LINUX_GUIDE.md)
+
+### Installation
 
 ### Installation
 
 **1. Clone or Download**
-```powershell
+```bash
 # Clone the repository
 fork the repo
 git clone https://github.com/yourusername/trackly.git
 cd trackly
 
 # Or if you downloaded it
-cd path\to\trackly
+cd path/to/trackly  # Linux: cd path/to/trackly
+                    # Windows: cd path\to\trackly
 ```
 
 **2. Create Virtual Environment (Recommended)**
-```powershell
-python -m venv venv
+```bash
+# Create virtual environment
+python -m venv venv  # or python3 -m venv venv on Linux
+
+# Activate it
+# Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
+# Windows (CMD):
+venv\Scripts\activate.bat
+# Linux/macOS:
+source venv/bin/activate
 ```
 
 **3. Install Dependencies**
-```powershell
+```bash
 pip install -r requirements.txt
 ```
 
 **4. Install in Development Mode**
-```powershell
+```bash
 pip install -e .
 ```
 
 **5. Verify Installation**
-```powershell
+```bash
 trackly --version
 ```
 
@@ -110,8 +124,9 @@ trackly stop
 ### Background Process Details
 - Runs as a detached Python process
 - Monitors active window every 2 seconds
-- Stores data locally in `%LOCALAPPDATA%\Trackly\data\`
-  - Example: `C:\Users\YourName\AppData\Local\Trackly\data\`
+- Stores data locally:
+  - **Windows**: `%LOCALAPPDATA%\Trackly\data\` (e.g., `C:\Users\YourName\AppData\Local\Trackly\data\`)
+  - **Linux**: `~/.local/share/trackly/data/` (e.g., `/home/username/.local/share/trackly/data/`)
 - Automatically saves data every 30 seconds
 - Low CPU usage (~0.1%)
 
@@ -204,7 +219,9 @@ App-Time-Tracker/
 - ❌ Any data sent to external servers
 
 ### Data Storage
-- **Location**: `%LOCALAPPDATA%\Trackly\data\`
+- **Location**: 
+  - Windows: `%LOCALAPPDATA%\Trackly\data\`
+  - Linux: `~/.local/share/trackly/data/`
 - **Format**: JSON files (one per day)
 - **Access**: Only you, on your machine
 - **Deletion**: Delete the folder anytime
@@ -320,13 +337,16 @@ This is a development project. Feel free to:
 
 **Current Version: 1.0.0 (Development)**
 
+**Completed:**
+- [x] Cross-platform support (Windows and Linux)
+
 Future enhancements (not yet implemented):
 - [ ] Category tagging for applications
 - [ ] Productivity scoring
 - [ ] Weekly/monthly reports
 - [ ] Custom time goals
 - [ ] Browser tab tracking (optional)
-- [ ] Cross-platform support (macOS, Linux)
+- [ ] macOS support
 
 
 

@@ -1,16 +1,16 @@
 # Trackly - Professional Time Tracking for Developers
-# Core Dependencies
+# Core Dependencies (Cross-platform)
 
-# System monitoring and window tracking
+# System monitoring (cross-platform)
 psutil>=5.9.0
-pygetwindow>=0.0.9
-pywin32>=305
-
-# Keyboard shortcuts
-keyboard>=0.13.5
 
 # CLI framework and beautiful output
 rich>=13.0.0
 
 # Date/time utilities
 python-dateutil>=2.8.0
+
+# Windows-specific dependencies
+pywin32>=305; sys_platform == 'win32'
+pygetwindow>=0.0.9; sys_platform == 'win32'
+keyboard>=0.13.5; sys_platform == 'win32'

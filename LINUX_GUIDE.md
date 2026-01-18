@@ -1,0 +1,578 @@
+# Trackly - Linux Installation Guide
+
+**Professional Time Tracking for Developers on Linux**
+
+This guide will help you install and run Trackly on Linux systems. Trackly supports both X11 and Wayland display servers.
+
+---
+
+## 📋 System Requirements
+
+- **Operating System**: Linux (any modern distribution)
+- **Python**: 3.8 or higher
+- **Display Server**: X11 (recommended) or Wayland
+- **Desktop Environment**: Any (GNOME, KDE, XFCE, i3, Sway, etc.)
+
+---
+
+## 🔧 Prerequisites
+
+### 1. Check Python Version
+
+```bash
+python3 --version
+```
+
+You should see Python 3.8 or higher. If not, install it:
+
+```bash
+# Debian/Ubuntu
+sudo apt update
+sudo apt install python3 python3-pip python3-venv
+
+# Fedora
+sudo dnf install python3 python3-pip
+
+# Arch Linux
+sudo pacman -S python python-pip
+```
+
+### 2. Install System Dependencies
+
+Trackly needs system tools to track active windows. The requirements differ based on your display server.
+
+#### For X11 (Most Common)
+
+```bash
+# Debian/Ubuntu
+sudo apt install xdotool x11-utils
+
+# Fedora
+sudo dnf install xdotool xorg-x11-utils
+
+# Arch Linux
+sudo pacman -S xdotool xorg-xprop
+```
+
+#### For Wayland
+
+**Sway Compositor:**
+```bash
+# Sway usually includes swaymsg by default
+# If not:
+sudo apt install sway  # Debian/Ubuntu
+sudo dnf install sway  # Fedora
+sudo pacman -S sway    # Arch
+```
+
+**Hyprland Compositor:**
+```bash
+# Hyprland includes hyprctl by default
+```
+
+**GNOME/KDE on Wayland:**
+Note: Wayland has security restrictions that may limit window tracking. X11 is recommended for full functionality.
+
+### 3. Verify Installation
+
+Check if the required tools are installed:
+
+```bash
+# For X11
+which xdotool
+which xprop
+
+# For Wayland (Sway)
+which swaymsg
+
+# For Wayland (Hyprland)
+which hyprctl
+```
+
+---
+
+## 🚀 Installation
+
+### Step 1: Clone or Download the Repository
+
+```bash
+# Clone from GitHub
+git clone https://github.com/yourusername/trackly.git
+cd trackly
+
+# Or if you downloaded a zip file
+unzip trackly.zip
+cd trackly
+```
+
+### Step 2: Create Virtual Environment (Recommended)
+
+```bash
+# Create virtual environment
+python3 -m venv venv
+
+# Activate it
+source venv/bin/activate
+```
+
+**Note**: You'll need to activate the virtual environment every time you open a new terminal:
+```bash
+source venv/bin/activate
+```
+
+### Step 3: Install Python Dependencies
+
+```bash
+# Install all required packages
+pip install -r requirements.txt
+```
+
+### Step 4: Install Trackly
+
+```bash
+# Install in development mode
+pip install -e .
+```
+
+### Step 5: Verify Installation
+
+```bash
+trackly --version
+```
+
+You should see the Trackly version information.
+
+---
+
+## 📖 Usage
+
+### Basic Commands
+
+```bash
+# Start tracking
+trackly start
+
+# Check status
+trackly status
+
+# View today's summary
+trackly today
+
+# Stop tracking
+trackly stop
+
+# View help
+trackly help
+```
+
+### Complete Workflow Example
+
+```bash
+# 1. Start tracking
+trackly start
+# Output: ✓ Tracking started in background
+
+# 2. Work on your tasks...
+# Trackly runs silently in the background
+
+# 3. Check what's being tracked
+trackly status
+# Output: ✓ Tracking active (running for 1h 23m)
+#         Current app: Firefox (15m 42s)
+
+# 4. View today's summary
+trackly today
+# Shows breakdown by application
+
+# 5. Stop tracking when done
+trackly stop
+# Output: ✓ Tracking stopped
+#         Total session: 3h 45m
+```
+
+---
+
+## 📊 Data Storage
+
+### Location
+
+Your tracking data is stored locally at:
+```
+~/.local/share/trackly/data/
+```
+
+### View Your Data
+
+```bash
+# List all tracked dates
+trackly history
+
+# View specific date
+trackly history 2026-01-18
+
+# View summary by application
+trackly summary
+
+# Export all data to JSON
+trackly export
+```
+
+### Manual Access
+
+```bash
+# Navigate to data directory
+cd ~/.local/share/trackly/data/
+
+# List all tracking files
+ls -lh
+
+# View today's data
+cat $(date +%Y-%m-%d).json | python3 -m json.tool
+```
+
+---
+
+## 🔧 Troubleshooting
+
+### Issue: "Command not found: trackly"
+
+**Solution 1**: Ensure virtual environment is activated
+```bash
+source venv/bin/activate
+trackly --version
+```
+
+**Solution 2**: Add to PATH
+```bash
+# Find the installation path
+which trackly
+
+# If not found, reinstall
+pip install -e .
+```
+
+### Issue: "Missing Linux dependencies"
+
+**Solution**: Install system packages
+```bash
+# For X11
+sudo apt install xdotool x11-utils  # Debian/Ubuntu
+sudo dnf install xdotool xorg-x11-utils  # Fedora
+sudo pacman -S xdotool xorg-xprop  # Arch
+
+# Check if installed
+xdotool version
+xprop -version
+```
+
+### Issue: "Tracking not working on Wayland"
+
+**Solution**: Wayland has security restrictions. Try these options:
+
+1. **Switch to X11** (recommended for full functionality)
+   ```bash
+   # Log out and select "X11" or "Xorg" session at login screen
+   ```
+
+2. **Use Sway/Hyprland** (better Wayland support)
+   - Trackly has better support for Sway and Hyprland compositors
+
+3. **Check compositor support**
+   ```bash
+   # For Sway
+   swaymsg -t get_tree
+   
+   # For Hyprland
+   hyprctl activewindow
+   ```
+
+### Issue: "Permission denied" errors
+
+**Solution**: Ensure proper permissions
+```bash
+# Check data directory permissions
+ls -la ~/.local/share/trackly/
+
+# Fix if needed
+chmod -R u+rw ~/.local/share/trackly/
+```
+
+### Issue: "Tracker won't stop"
+
+**Solution 1**: Use the stop command
+```bash
+trackly stop
+```
+
+**Solution 2**: Find and kill the process
+```bash
+# Find the process
+ps aux | grep trackly
+
+# Kill it (replace PID with actual process ID)
+kill <PID>
+
+# Or force kill
+kill -9 <PID>
+```
+
+**Solution 3**: Use pkill
+```bash
+pkill -f trackly_daemon
+```
+
+### Issue: "High CPU usage"
+
+**Solution**: Restart the tracker
+```bash
+trackly stop
+trackly start
+```
+
+If the issue persists, check for conflicts:
+```bash
+ps aux | grep python
+```
+
+---
+
+## 🔒 Privacy & Security
+
+### What Trackly Tracks
+- ✅ Application names (e.g., "Firefox", "VSCode")
+- ✅ Time spent in each application
+- ✅ Session start/stop times
+
+### What Trackly Does NOT Track
+- ❌ Keystrokes or mouse movements
+- ❌ Screen content or screenshots
+- ❌ Window content or URLs
+- ❌ Network activity
+- ❌ File access
+- ❌ Any data sent to external servers
+
+### Data Privacy
+- **100% Local**: All data stays on your machine
+- **No Telemetry**: Zero external connections
+- **Open Source**: Inspect the code yourself
+- **Your Control**: Delete data anytime
+
+---
+
+## 🎯 Advanced Usage
+
+### Running on Startup
+
+To automatically start tracking when you log in:
+
+**Method 1: Systemd User Service**
+
+Create a service file:
+```bash
+mkdir -p ~/.config/systemd/user/
+nano ~/.config/systemd/user/trackly.service
+```
+
+Add this content:
+```ini
+[Unit]
+Description=Trackly Time Tracker
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/path/to/your/venv/bin/trackly start
+ExecStop=/path/to/your/venv/bin/trackly stop
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+Enable and start:
+```bash
+systemctl --user enable trackly.service
+systemctl --user start trackly.service
+```
+
+**Method 2: Desktop Autostart**
+
+Create an autostart entry:
+```bash
+mkdir -p ~/.config/autostart/
+nano ~/.config/autostart/trackly.desktop
+```
+
+Add this content:
+```ini
+[Desktop Entry]
+Type=Application
+Name=Trackly
+Exec=/path/to/your/venv/bin/trackly start
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+```
+
+### Creating an Alias
+
+Add to your `~/.bashrc` or `~/.zshrc`:
+```bash
+# Trackly aliases
+alias tstart='trackly start'
+alias tstop='trackly stop'
+alias tstatus='trackly status'
+alias ttoday='trackly today'
+```
+
+Reload your shell:
+```bash
+source ~/.bashrc  # or ~/.zshrc
+```
+
+### Viewing Logs
+
+```bash
+# Check if tracking is running
+trackly status
+
+# View process information
+ps aux | grep trackly
+
+# Monitor in real-time
+watch -n 2 trackly status
+```
+
+---
+
+## 🆚 X11 vs Wayland
+
+### X11 (Recommended)
+- ✅ Full window tracking support
+- ✅ Works with all desktop environments
+- ✅ More reliable
+- ✅ Better tested
+
+### Wayland
+- ⚠️ Limited support due to security restrictions
+- ✅ Works with Sway compositor
+- ✅ Works with Hyprland compositor
+- ⚠️ May not work with GNOME/KDE on Wayland
+
+**How to check your display server:**
+```bash
+echo $XDG_SESSION_TYPE
+# Output: x11 or wayland
+```
+
+---
+
+## 🐛 Reporting Issues
+
+If you encounter problems:
+
+1. **Check this guide** for solutions
+2. **Verify dependencies** are installed
+3. **Test basic functionality**:
+   ```bash
+   trackly --version
+   trackly start
+   trackly status
+   trackly stop
+   ```
+4. **Collect information**:
+   ```bash
+   # System info
+   uname -a
+   python3 --version
+   echo $XDG_SESSION_TYPE
+   
+   # Trackly info
+   trackly --version
+   pip list | grep -E "(psutil|rich)"
+   ```
+5. **Report on GitHub** with the collected information
+
+---
+
+## 📚 Additional Resources
+
+### Configuration Files
+- Data: `~/.local/share/trackly/data/`
+- Metadata: `~/.local/share/trackly/metadata.json`
+
+### Useful Commands
+```bash
+# Check disk usage
+du -sh ~/.local/share/trackly/
+
+# Backup your data
+tar -czf trackly-backup-$(date +%Y%m%d).tar.gz ~/.local/share/trackly/
+
+# Restore from backup
+tar -xzf trackly-backup-20260118.tar.gz -C ~/
+```
+
+### Uninstallation
+```bash
+# Stop tracking
+trackly stop
+
+# Uninstall package
+pip uninstall trackly
+
+# Remove data (optional)
+rm -rf ~/.local/share/trackly/
+
+# Remove virtual environment
+deactivate
+cd ..
+rm -rf trackly/
+```
+
+---
+
+## 🎓 Tips for Linux Users
+
+1. **Use a terminal multiplexer** (tmux/screen) to keep sessions alive
+2. **Set up aliases** for quick access
+3. **Monitor with systemd** for automatic restarts
+4. **Backup regularly** using cron jobs
+5. **Check logs** if something seems off
+
+---
+
+## ✅ Quick Reference
+
+```bash
+# Installation
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+
+# Daily Usage
+trackly start    # Start tracking
+trackly status   # Check status
+trackly today    # View today
+trackly stop     # Stop tracking
+
+# Data Management
+trackly history  # List dates
+trackly summary  # App summary
+trackly export   # Export data
+trackly clear    # Clear all data
+
+# Troubleshooting
+ps aux | grep trackly  # Find process
+pkill -f trackly       # Kill process
+trackly --version      # Check version
+```
+
+---
+
+**Trackly** - Professional Time Tracking for Developers
+
+Made with care for Linux developers who value privacy and simplicity.
+
+*For Windows users, see the main README.md*

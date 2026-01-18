@@ -13,13 +13,18 @@ from collections import defaultdict
 
 try:
     import psutil
-    import win32gui
-    import win32process
+    from backend.platform_utils import get_active_window_info, check_platform_dependencies
 except ImportError as e:
     raise ImportError(
         f"Missing required dependency: {e.name}\n"
         "Please install: pip install -r requirements.txt"
     )
+
+# Check platform dependencies on import
+_deps_ok, _deps_msg = check_platform_dependencies()
+if not _deps_ok:
+    import warnings
+    warnings.warn(f"Platform dependency check: {_deps_msg}", RuntimeWarning)
 
 
 class TimeTracker:
@@ -238,28 +243,12 @@ class TimeTracker:
     def _check_active_window(self):
         """Check and record the currently active window"""
         try:
-            # Get active window
-            hwnd = win32gui.GetForegroundWindow()
-            if not hwnd:
+            # Get active window info (cross-platform)
+            window_info = get_active_window_info()
+            if not window_info:
                 return
             
-            # Get process ID
-            _, pid = win32process.GetWindowThreadProcessId(hwnd)
-            
-            # Get process name
-            try:
-                process = psutil.Process(pid)
-                app_name = process.name()
-                
-                # Clean up app name (remove .exe)
-                if app_name.endswith('.exe'):
-                    app_name = app_name[:-4]
-                
-                # Capitalize first letter
-                app_name = app_name.capitalize()
-                
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                return
+            app_name, window_title = window_info
             
             # Check if app changed
             if app_name != self.current_app:

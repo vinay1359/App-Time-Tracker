@@ -14,10 +14,14 @@ from collections import defaultdict
 
 
 class DataStorage:
-    r"""
+    """
     Manages local data storage for time tracking
     
-    Data is stored in: %LOCALAPPDATA%\Trackly\data\
+    Data storage locations:
+    - Windows: %LOCALAPPDATA%\Trackly\data\
+    - Linux: ~/.local/share/trackly/data/
+    - macOS: ~/Library/Application Support/Trackly/data/
+    
     Format: One JSON file per day (YYYY-MM-DD.json)
     """
     
@@ -31,12 +35,9 @@ class DataStorage:
         if custom_path:
             self.data_dir = Path(custom_path)
         else:
-            # Default: %LOCALAPPDATA%\Trackly\data
-            local_app_data = os.getenv('LOCALAPPDATA')
-            if not local_app_data:
-                raise RuntimeError("LOCALAPPDATA environment variable not found")
-            
-            self.data_dir = Path(local_app_data) / "Trackly" / "data"
+            # Use platform-specific data directory
+            from backend.platform_utils import get_data_directory
+            self.data_dir = Path(get_data_directory())
         
         # Create directory if it doesn't exist
         self.data_dir.mkdir(parents=True, exist_ok=True)

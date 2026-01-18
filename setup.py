@@ -34,15 +34,17 @@ setup(
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Operating System :: Microsoft :: Windows",
+        "Operating System :: POSIX :: Linux",
     ],
     python_requires=">=3.8",
     install_requires=[
         "psutil>=5.9.0",
-        "pygetwindow>=0.0.9",
-        "pywin32>=305",
-        "keyboard>=0.13.5",
         "rich>=13.0.0",
         "python-dateutil>=2.8.0",
+        # Windows-specific
+        "pygetwindow>=0.0.9; sys_platform == 'win32'",
+        "pywin32>=305; sys_platform == 'win32'",
+        "keyboard>=0.13.5; sys_platform == 'win32'",
     ],
     entry_points={
         "console_scripts": [
