@@ -122,9 +122,27 @@ class DataStorage:
             Full data structure for that date, or None if not found
         """
         try:
+            # Sanitize date to prevent path traversal
+            import re
+            if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+                print(f"Invalid date format: {date}")
+                return None
+            
+            # Use Path to prevent traversal
             file_path = self.data_dir / f"{date}.json"
             
+            # Verify the resolved path is still within data_dir
+            if not file_path.resolve().parent == self.data_dir.resolve():
+                print(f"Security: Path traversal attempt blocked")
+                return None
+            
             if not file_path.exists():
+                return None
+            
+            # Check file size to prevent loading malicious large files (max 10MB)
+            file_size = file_path.stat().st_size
+            if file_size > 10 * 1024 * 1024:  # 10MB limit
+                print(f"Warning: File {date}.json is too large ({file_size} bytes), skipping")
                 return None
             
             with open(file_path, 'r', encoding='utf-8') as f:
