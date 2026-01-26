@@ -28,12 +28,11 @@ class ProcessManager:
     
     def __init__(self):
         """Initialize process manager"""
-        # State file location
-        local_app_data = os.getenv('LOCALAPPDATA')
-        if not local_app_data:
-            raise RuntimeError("LOCALAPPDATA environment variable not found")
+        # Use cross-platform data directory
+        from backend.platform_utils import get_data_directory
         
-        self.state_dir = Path(local_app_data) / "Trackly"
+        data_dir = Path(get_data_directory())
+        self.state_dir = data_dir.parent  # Get Trackly root dir
         self.state_dir.mkdir(parents=True, exist_ok=True)
         
         self.state_file = self.state_dir / "process_state.json"

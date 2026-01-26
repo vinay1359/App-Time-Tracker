@@ -276,6 +276,22 @@ class CommandHandler:
     def history(self, date: Optional[str] = None):
         """Show historical data"""
         if date:
+            # Validate date format (YYYY-MM-DD) to prevent injection
+            import re
+            if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+                print_error(f"Invalid date format: {date}")
+                console.print("[dim]Expected format: YYYY-MM-DD (e.g., 2026-01-15)[/dim]\n")
+                return
+            
+            # Verify it's a valid date
+            try:
+                from datetime import datetime
+                datetime.strptime(date, "%Y-%m-%d")
+            except ValueError:
+                print_error(f"Invalid date: {date}")
+                console.print("[dim]Please provide a valid date[/dim]\n")
+                return
+            
             # Show specific date
             data = self.storage.load_date(date)
             
@@ -380,6 +396,20 @@ class CommandHandler:
     def export(self, output_file: Optional[str] = None):
         """Export all data to JSON"""
         try:
+            # Validate output filename if provided
+            if output_file:
+                import os
+                import re
+                # Get just the filename, not the path
+                filename = os.path.basename(output_file)
+                # Validate filename (alphanumeric, underscore, hyphen, dot only)
+                if not re.match(r'^[\w\-. ]+\.json$', filename, re.IGNORECASE):
+                    print_error("Invalid filename. Use only letters, numbers, underscore, hyphen, and spaces.")
+                    console.print("[dim]Example: my_export_2026.json[/dim]\n")
+                    return
+                # Use only the sanitized filename in current directory
+                output_file = filename
+            
             file_path = self.storage.export_all(output_file)
             
             print_success(f"Data exported successfully")

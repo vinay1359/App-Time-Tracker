@@ -15,11 +15,12 @@ if readme_file.exists():
 setup(
     name="trackly",
     version="1.0.0",
-    author="Your Name",
+    author="Trackly Contributors",
+    author_email="",
     description="Trackly - Professional time tracking for developers. Private, local, and simple.",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/trackly",
+    url="https://github.com/vinay1359/App-Time-Tracker",
     packages=['backend', 'cli'],
     py_modules=['trackly'],
     classifiers=[
