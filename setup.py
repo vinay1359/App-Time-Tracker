@@ -14,7 +14,7 @@ if readme_file.exists():
 
 setup(
     name="trackly",
-    version="1.0.0",
+    version="1.1.0",
     author="Trackly Contributors",
     author_email="",
     description="Trackly - Professional time tracking for developers. Private, local, and simple.",
@@ -22,7 +22,7 @@ setup(
     long_description_content_type="text/markdown",
     url="https://github.com/vinay1359/App-Time-Tracker",
     packages=['backend', 'cli'],
-    py_modules=['trackly'],
+    py_modules=['trackly', 'trackly_daemon'],
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
@@ -42,10 +42,9 @@ setup(
         "psutil>=5.9.0",
         "rich>=13.0.0",
         "python-dateutil>=2.8.0",
-        # Windows-specific
-        "pygetwindow>=0.0.9; sys_platform == 'win32'",
+        "pystray>=0.19.0",
+        "Pillow>=9.0.0",
         "pywin32>=305; sys_platform == 'win32'",
-        "keyboard>=0.13.5; sys_platform == 'win32'",
     ],
     entry_points={
         "console_scripts": [

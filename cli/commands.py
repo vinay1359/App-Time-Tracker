@@ -61,9 +61,19 @@ class CommandHandler:
         import platform
         from pathlib import Path
         
-        # Get path to daemon script
-        daemon_script = Path(__file__).parent.parent / "trackly_daemon.py"
-        
+        # Resolve daemon script next to trackly.py (works for editable and site-packages installs)
+        import importlib.util
+
+        spec = importlib.util.find_spec("trackly")
+        if not spec or not getattr(spec, "origin", None):
+            print_error("Could not locate the trackly package to find trackly_daemon.py")
+            return
+        daemon_script = Path(spec.origin).resolve().parent / "trackly_daemon.py"
+        if not daemon_script.is_file():
+            print_error(f"trackly_daemon.py not found at {daemon_script}")
+            console.print("[dim]Reinstall with: pip install -e .[/dim]\n")
+            return
+
         # Spawn detached process (cross-platform)
         try:
             system = platform.system().lower()
@@ -97,13 +107,21 @@ class CommandHandler:
                     close_fds=True
                 )
             
-            # Wait a moment for daemon to start
+            # Wait for daemon to write PID (Windows may need a moment for pythonw)
             import time
-            time.sleep(1)
-            
-            # Verify it started
-            if not self.process_mgr.is_running():
+
+            started = False
+            for _ in range(15):
+                time.sleep(0.2)
+                if self.process_mgr.is_running():
+                    started = True
+                    break
+            if not started:
                 print_error("Failed to start tracking daemon")
+                console.print(
+                    "[dim]Tip: run [green]python[/green] with the full path to "
+                    "[green]trackly_daemon.py[/green] to see the error.[/dim]\n"
+                )
                 return
             
             print_success("Tracking started in background")
@@ -494,6 +512,7 @@ class CommandHandler:
         console.print("[yellow bold]⚠️  Background Tracking:[/yellow bold]")
         console.print("  Once started, tracking runs as a background process.")
         console.print("  It continues even if you close the terminal.")
+        console.print("  A system tray icon shows session time (hover); use the menu to open today's summary in CMD/terminal.")
         console.print("  Use 'trackly stop' to stop tracking.\n")
         
         console.print("[cyan]Data Location:[/cyan]")

@@ -41,6 +41,20 @@ class ProcessManager:
         # Register cleanup on exit
         atexit.register(self.cleanup)
     
+    @staticmethod
+    def _cmdline_looks_like_trackly_daemon(cmdline: list) -> bool:
+        """True if argv clearly refers to trackly_daemon (handles Windows 8.3 short paths)."""
+        if not cmdline:
+            return False
+        joined = " ".join(cmdline).lower()
+        if "trackly_daemon" in joined or "trackly_daemon.py" in joined:
+            return True
+        for part in cmdline:
+            pl = (part or "").lower()
+            if "trackly~" in pl and ".py" in pl:
+                return True
+        return False
+    
     def is_running(self) -> bool:
         """
         Check if tracker is currently running
@@ -55,20 +69,53 @@ class ProcessManager:
             with open(self.pid_file, 'r') as f:
                 pid = int(f.read().strip())
             
-            # Check if process exists and is trackly
-            if psutil.pid_exists(pid):
+            if not psutil.pid_exists(pid):
                 try:
-                    proc = psutil.Process(pid)
-                    # Verify it's a Python process running trackly
-                    cmdline = ' '.join(proc.cmdline())
-                    if 'trackly' in cmdline.lower() or 'python' in proc.name().lower():
-                        return True
-                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    self.pid_file.unlink()
+                except OSError:
                     pass
+                return False
             
-            # PID file exists but process doesn't - clean up
-            self.pid_file.unlink()
-            return False
+            try:
+                proc = psutil.Process(pid)
+                cmdline = proc.cmdline()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                try:
+                    self.pid_file.unlink()
+                except OSError:
+                    pass
+                return False
+            
+            # Confirmed our daemon
+            if self._cmdline_looks_like_trackly_daemon(cmdline):
+                return True
+            
+            # Windows often reports an empty cmdline briefly for pythonw, or omits argv; do not
+            # treat as stale while the PID is alive (older logic wrongly deleted trackly.pid here).
+            joined = " ".join(cmdline).lower()
+            name = proc.name().lower()
+            if not joined.strip() and ("python" in name):
+                return True
+            
+            # Another Python running a different script — stale PID (need argv past the exe)
+            if "python" in name and len(cmdline) >= 2:
+                script_blob = " ".join(cmdline[1:]).lower()
+                if "trackly_daemon" not in script_blob and "trackly~" not in script_blob:
+                    try:
+                        self.pid_file.unlink()
+                    except OSError:
+                        pass
+                    return False
+            
+            # Non-Python at this PID — stale
+            if "python" not in name:
+                try:
+                    self.pid_file.unlink()
+                except OSError:
+                    pass
+                return False
+            
+            return True
         
         except Exception:
             return False
