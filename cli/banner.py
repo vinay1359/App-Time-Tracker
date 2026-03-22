@@ -6,7 +6,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 APP_NAME = "Trackly"
 TAGLINE = "Professional Time Tracking for Developers"
 

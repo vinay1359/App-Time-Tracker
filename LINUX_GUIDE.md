@@ -54,6 +54,19 @@ sudo dnf install xdotool xorg-x11-utils
 sudo pacman -S xdotool xorg-xprop
 ```
 
+#### System tray icon (optional)
+
+The daemon uses **pystray** for the notification-area icon. On many distributions you need GTK / AppIndicator libraries (names vary by distro):
+
+```bash
+# Debian/Ubuntu (examples — install one set that matches your desktop)
+sudo apt install gir1.2-appindicator3-0.1 gir1.2-gtk-3.0
+# or
+sudo apt install libappindicator3-1
+```
+
+If the tray cannot start, **tracking still runs** in the background; use `trackly status` and `trackly today` from a terminal.
+
 #### For Wayland
 
 **Sway Compositor:**

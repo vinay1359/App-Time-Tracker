@@ -11,6 +11,7 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 ## Features
 
 - **Background Tracking** - Continues running even after CLI window closes
+- **System Tray (Windows & Linux)** - After `trackly start`, a tray icon shows session uptime (tooltip on hover) and can open **today's summary** or **status** in a new CMD or terminal window
 - **Privacy First** - All data stays on your machine with zero telemetry
 - **Clean Command-Line Interface** - Professional interface with minimal noise
 - **Persistent History** - Track your activity across all sessions
@@ -139,6 +140,7 @@ trackly stop
 - Monitors the active window every 2 seconds
 - Automatically saves data every 30 seconds
 - Low CPU usage (approximately 0.1%)
+- **Tray icon** (when `pystray` and `Pillow` are installed): look in the **notification area** (near the clock). Hover to see session time and today’s total; **right-click** the icon for a menu, or **double-click** the default item to open today’s summary in a new CMD (Windows) or terminal (Linux). On Linux, GTK/AppIndicator packages may be required (see [LINUX_GUIDE.md](LINUX_GUIDE.md)).
 - Data stored locally at:
   - **Windows**: `%LOCALAPPDATA%\Trackly\data\`
   - **Linux**: `~/.local/share/trackly/data/`
@@ -208,6 +210,7 @@ App-Time-Tracker/
 │   └── banner.py            # Version and branding
 ├── trackly.py               # Main CLI entry point
 ├── trackly_daemon.py        # Background daemon process
+├── backend/tray_icon.py     # Optional system tray (pystray)
 ├── setup.py                 # Package configuration
 ├── requirements.txt         # Python dependencies
 ├── README.md               # This file
@@ -354,14 +357,37 @@ Contributions are welcome! Here's how you can help:
 
 ## Roadmap
 
-**Current Version: 1.0.0**
+**Current Version: 1.1.0**
 
 **Completed Features:**
 - Cross-platform support (Windows and Linux)
 - Background tracking with daemon process
+- System tray icon with session time and quick-open summary in CMD/terminal
 - Local data storage with JSON format
 - CLI commands for all basic operations
 - Security hardening and input validation
+
+### Updating to this version
+
+From the project folder (with your virtual environment activated):
+
+```bash
+git pull
+pip install -r requirements.txt
+pip install -e .
+```
+
+Verify:
+
+```bash
+trackly version
+# Should show 1.1.0
+
+trackly start
+# Close the terminal; confirm the tray icon appears and the menu opens today's summary.
+
+trackly stop
+```
 
 **Future Enhancements:**
 - Category tagging for applications

@@ -18,7 +18,7 @@ class DataStorage:
     Manages local data storage for time tracking
     
     Data storage locations:
-    - Windows: %LOCALAPPDATA%\Trackly\data\
+    - Windows: %LOCALAPPDATA%/Trackly/data/
     - Linux: ~/.local/share/trackly/data/
     - macOS: ~/Library/Application Support/Trackly/data/
     
