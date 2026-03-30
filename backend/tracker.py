@@ -8,7 +8,7 @@ Designed to run efficiently in the background.
 import time
 import threading
 from datetime import datetime, timedelta
-from typing import Dict, Optional, Callable
+from typing import Dict, Optional, Callable, Any
 from collections import defaultdict
 
 try:
@@ -20,11 +20,15 @@ except ImportError as e:
         "Please install: pip install -r requirements.txt"
     )
 
-# Check platform dependencies on import
-_deps_ok, _deps_msg = check_platform_dependencies()
-if not _deps_ok:
-    import warnings
-    warnings.warn(f"Platform dependency check: {_deps_msg}", RuntimeWarning)
+# Check platform dependencies on import (but don't fail, just warn)
+try:
+    _deps_ok, _deps_msg = check_platform_dependencies()
+    if not _deps_ok:
+        import warnings
+        warnings.warn(f"Platform dependency check: {_deps_msg}", RuntimeWarning)
+except Exception:
+    # Silently ignore dependency check failures - actual usage will reveal real issues
+    pass
 
 
 class TimeTracker:
@@ -89,7 +93,7 @@ class TimeTracker:
         
         return True
     
-    def stop(self) -> Dict[str, any]:
+    def stop(self) -> Dict[str, Any]:
         """
         Stop tracking and save data
         
@@ -156,7 +160,7 @@ class TimeTracker:
         self.current_app_start = datetime.now()
         return True
     
-    def get_status(self) -> Dict[str, any]:
+    def get_status(self) -> Dict[str, Any]:
         """
         Get current tracking status
         
@@ -190,7 +194,7 @@ class TimeTracker:
             "total_time_today": sum(self.today_data.values()) + current_app_duration
         }
     
-    def get_today_summary(self) -> Dict[str, any]:
+    def get_today_summary(self) -> Dict[str, Any]:
         """Get summary of today's tracking"""
         # Include current app time
         current_data = dict(self.today_data)

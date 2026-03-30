@@ -130,9 +130,18 @@ class DataStorage:
             
             # Use Path to prevent traversal
             file_path = self.data_dir / f"{date}.json"
-            
+
             # Verify the resolved path is still within data_dir
-            if not file_path.resolve().parent == self.data_dir.resolve():
+            try:
+                resolved_path = file_path.resolve()
+                resolved_data_dir = self.data_dir.resolve()
+
+                # Check if resolved path is within data directory
+                if not str(resolved_path).startswith(str(resolved_data_dir)):
+                    print(f"Security: Path traversal attempt blocked")
+                    return None
+            except Exception:
+                # If resolution fails, block for safety
                 print(f"Security: Path traversal attempt blocked")
                 return None
             

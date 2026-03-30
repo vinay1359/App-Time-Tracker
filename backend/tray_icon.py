@@ -103,25 +103,42 @@ def _create_icon_image():
     size = 64
     image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
+
+    # Draw main clock circle with gradient effect
     margin = 4
-    draw.ellipse([margin, margin, size - margin, size - margin], fill=(34, 139, 230, 255))
-    font = ImageFont.load_default()
-    for face in ("segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
-        try:
-            font = ImageFont.truetype(face, 28)
-            break
-        except OSError:
-            continue
-    text = "T"
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    draw.text(
-        ((size - tw) / 2, (size - th) / 2 - 2),
-        text,
-        fill=(255, 255, 255, 255),
-        font=font,
-    )
+    # Outer circle (darker blue border)
+    draw.ellipse([margin, margin, size - margin, size - margin],
+                 fill=(20, 115, 200, 255), outline=(15, 90, 170, 255), width=2)
+
+    # Inner lighter circle for depth
+    inner_margin = margin + 8
+    draw.ellipse([inner_margin, inner_margin, size - inner_margin, size - inner_margin],
+                 fill=(34, 139, 230, 255))
+
+    # Draw clock hands
+    center_x, center_y = size // 2, size // 2
+
+    # Hour hand (short, thick)
+    hour_length = 12
+    hour_angle = -90  # 12 o'clock position
+    import math
+    hour_x = center_x + hour_length * math.cos(math.radians(hour_angle))
+    hour_y = center_y + hour_length * math.sin(math.radians(hour_angle))
+    draw.line([(center_x, center_y), (hour_x, hour_y)], fill=(255, 255, 255, 255), width=3)
+
+    # Minute hand (longer, thinner)
+    minute_length = 18
+    minute_angle = 30  # 3 o'clock position (pointing to 3)
+    minute_x = center_x + minute_length * math.cos(math.radians(minute_angle))
+    minute_y = center_y + minute_length * math.sin(math.radians(minute_angle))
+    draw.line([(center_x, center_y), (minute_x, minute_y)], fill=(255, 255, 255, 255), width=2)
+
+    # Center dot
+    dot_size = 4
+    draw.ellipse([center_x - dot_size, center_y - dot_size,
+                  center_x + dot_size, center_y + dot_size],
+                 fill=(255, 255, 255, 255))
+
     return image
 
 
@@ -144,67 +161,86 @@ def run_tray_or_fallback(
 
     try:
         image = _create_icon_image()
-    except Exception:
+    except Exception as e:
+        # Fallback to simple icon if creation fails
         from PIL import Image as PILImage
-
         image = PILImage.new("RGBA", (64, 64), (34, 139, 230, 255))
 
-    def tooltip_text() -> str:
-        proc = process_mgr.get_process_info()
-        uptime = proc.get("uptime_seconds", 0) if proc else 0
-        today = storage.load_today()
-        total = sum(today.values()) if today else 0
-        return f"Trackly — session { _format_uptime(uptime) } | today { _format_uptime(total) }"
+    def get_tooltip() -> str:
+        """Get dynamic tooltip text"""
+        try:
+            proc = process_mgr.get_process_info()
+            uptime = proc.get("uptime_seconds", 0) if proc else 0
+            today = storage.load_today()
+            total = sum(today.values()) if today else 0
+            return f"Trackly - Session: {_format_uptime(uptime)} | Today: {_format_uptime(total)}"
+        except:
+            return "Trackly - Time Tracker"
 
-    def make_menu(icon):
-        import pystray
+    def show_today(icon, item):
+        """Show today's summary in terminal"""
+        open_terminal_with_trackly("today")
 
-        def show_today(_i, _item):
-            open_terminal_with_trackly("today")
+    def show_status(icon, item):
+        """Show status in terminal"""
+        open_terminal_with_trackly("status")
 
-        def show_status(_i, _item):
-            open_terminal_with_trackly("status")
-
-        def stop_tracking(_i, _item):
-            tracker.stop()
+    def stop_tracking_handler(icon, item):
+        """Stop tracking and exit"""
+        try:
+            if tracker.is_running:
+                tracker.stop()
             process_mgr.unregister_process()
             icon.stop()
+        except Exception as e:
+            # Force stop anyway
+            icon.stop()
 
-        return pystray.Menu(
-            pystray.MenuItem(
-                "Open today's summary (CMD/terminal)",
-                show_today,
-                default=True,
-            ),
-            pystray.MenuItem("Open status", show_status),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Stop tracking", stop_tracking),
+    # Create menu
+    import pystray
+    menu = pystray.Menu(
+        pystray.MenuItem(
+            "Open Today's Summary",
+            show_today,
+            default=True
+        ),
+        pystray.MenuItem(
+            "Show Status",
+            show_status
+        ),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem(
+            "Stop Tracking",
+            stop_tracking_handler
         )
+    )
 
     icon = pystray.Icon(
-        "trackly",
+        "Trackly",
         image,
-        tooltip_text(),
-        menu=make_menu,
+        get_tooltip(),
+        menu=menu
     )
     icon_holder[0] = icon
 
     def updater():
-        while getattr(icon, "visible", True):
+        """Update tooltip periodically"""
+        while icon.visible:
             try:
-                icon.title = tooltip_text()
-                icon.update()
+                icon.title = get_tooltip()
             except Exception:
                 pass
             time.sleep(5)
 
-    def setup(icon):
-        icon.visible = True
-        threading.Thread(target=updater, daemon=True).start()
+    def setup_icon(icon_obj):
+        """Setup icon on start"""
+        icon_obj.visible = True
+        threading.Thread(target=updater, daemon=True, name="TrayUpdater").start()
 
     try:
-        icon.run(setup=setup)
-    except Exception:
+        icon.run(setup=setup_icon)
+    except Exception as e:
+        print(f"Tray icon error: {e}")
         _fallback_sleep_loop(tracker)
     finally:
         icon_holder[0] = None

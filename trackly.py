@@ -8,8 +8,17 @@ A clean, private, and professional time-tracking tool that runs in the backgroun
 
 import sys
 import os
+import platform
 from pathlib import Path
 from typing import Optional
+
+# Configure UTF-8 encoding for Windows console
+if platform.system() == 'Windows':
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+        sys.stderr.reconfigure(encoding='utf-8')
+    except AttributeError:
+        pass
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
@@ -27,7 +36,7 @@ from backend.process_manager import ProcessManager
 from cli.commands import CommandHandler
 from cli.banner import show_banner, VERSION
 
-console = Console()
+console = Console(force_terminal=True, legacy_windows=False)
 
 
 def parse_args() -> tuple[str, list[str]]:
