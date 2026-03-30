@@ -14,7 +14,7 @@ if readme_file.exists():
 
 setup(
     name="trackly",
-    version="1.1.0",
+    version="1.2.0",
     author="Trackly Contributors",
     author_email="",
     description="Trackly - Professional time tracking for developers. Private, local, and simple.",

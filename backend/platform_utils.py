@@ -66,35 +66,78 @@ def _get_active_window_windows() -> Optional[Tuple[str, str]]:
         import win32gui
         import win32process
         import psutil
-        
+
         # Get active window
         hwnd = win32gui.GetForegroundWindow()
         if not hwnd:
             return None
-        
+
         # Get window title
         window_title = win32gui.GetWindowText(hwnd)
-        
+
         # Get process ID
         _, pid = win32process.GetWindowThreadProcessId(hwnd)
-        
+
         # Get process name
         try:
             process = psutil.Process(pid)
             app_name = process.name()
-            
+
             # Clean up app name (remove .exe)
             if app_name.endswith('.exe'):
                 app_name = app_name[:-4]
-            
-            # Capitalize first letter
-            app_name = app_name.capitalize()
-            
+
+            # Map common Windows app names to friendly names
+            app_name_map = {
+                'msedge': 'Microsoft Edge',
+                'chrome': 'Google Chrome',
+                'firefox': 'Mozilla Firefox',
+                'brave': 'Brave Browser',
+                'code': 'Visual Studio Code',
+                'devenv': 'Visual Studio',
+                'windowsterminal': 'Windows Terminal',
+                'cmd': 'Command Prompt',
+                'powershell': 'PowerShell',
+                'explorer': 'File Explorer',
+                'notepad': 'Notepad',
+                'notepad++': 'Notepad++',
+                'winword': 'Microsoft Word',
+                'excel': 'Microsoft Excel',
+                'powerpnt': 'Microsoft PowerPoint',
+                'outlook': 'Microsoft Outlook',
+                'teams': 'Microsoft Teams',
+                'slack': 'Slack',
+                'discord': 'Discord',
+                'spotify': 'Spotify',
+                'steam': 'Steam',
+                'pycharm64': 'PyCharm',
+                'idea64': 'IntelliJ IDEA',
+                'webstorm64': 'WebStorm',
+                'sublime_text': 'Sublime Text',
+                'atom': 'Atom',
+                'gimp': 'GIMP',
+                'photoshop': 'Adobe Photoshop',
+                'illustrator': 'Adobe Illustrator',
+                'vlc': 'VLC Media Player',
+                'zoom': 'Zoom',
+                'skype': 'Skype',
+            }
+
+            # Convert to lowercase for lookup
+            app_name_lower = app_name.lower()
+
+            # Use friendly name if available, otherwise capitalize
+            if app_name_lower in app_name_map:
+                app_name = app_name_map[app_name_lower]
+            else:
+                # Capitalize first letter for unknown apps
+                app_name = app_name.capitalize()
+
             return (app_name, window_title)
-            
+
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             return None
-    
+
     except Exception as e:
         return None
 

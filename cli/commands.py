@@ -4,6 +4,7 @@ Implements all CLI commands with clean, professional output
 """
 
 import sys
+import platform
 import subprocess
 from datetime import datetime
 from typing import Optional
@@ -12,14 +13,21 @@ from rich.table import Table
 from rich.panel import Panel
 from rich.prompt import Confirm
 
+# Configure console with UTF-8 encoding for Windows
+if platform.system() == 'Windows':
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except AttributeError:
+        pass
+
 from .formatters import (
     format_duration, create_app_table, create_summary_panel,
-    create_status_panel, print_success, print_error, 
+    create_status_panel, print_success, print_error,
     print_warning, print_info
 )
 from .banner import show_banner, VERSION
 
-console = Console()
+console = Console(force_terminal=True, legacy_windows=False)
 
 
 class CommandHandler:

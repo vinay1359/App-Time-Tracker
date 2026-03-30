@@ -2,15 +2,24 @@
 Banner and Branding for Trackly
 """
 
+import sys
+import platform
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 APP_NAME = "Trackly"
 TAGLINE = "Professional Time Tracking for Developers"
 
-console = Console()
+# Configure console with UTF-8 encoding for Windows
+if platform.system() == 'Windows':
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except AttributeError:
+        pass
+
+console = Console(force_terminal=True, legacy_windows=False)
 
 
 def show_banner():

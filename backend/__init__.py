@@ -3,7 +3,7 @@ Backend Package for Trackly
 Core tracking engine, storage, and process management
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["TimeTracker", "DataStorage", "ProcessManager"]
 
 from .tracker import TimeTracker

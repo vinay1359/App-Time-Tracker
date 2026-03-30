@@ -3,6 +3,8 @@ Output Formatters for Trackly
 Clean, professional formatting utilities
 """
 
+import sys
+import platform
 from datetime import timedelta
 from typing import Dict, List
 from rich.console import Console
@@ -11,7 +13,14 @@ from rich.progress import Progress, BarColumn, TextColumn
 from rich.panel import Panel
 from rich.text import Text
 
-console = Console()
+# Configure console with UTF-8 encoding for Windows
+if platform.system() == 'Windows':
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except AttributeError:
+        pass
+
+console = Console(force_terminal=True, legacy_windows=False)
 
 
 def format_duration(seconds: float) -> str:
