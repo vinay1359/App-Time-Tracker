@@ -13,6 +13,9 @@ import subprocess
 import sys
 import threading
 import time
+import os
+import importlib.util
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, List
 
@@ -45,9 +48,21 @@ def _python_exe_for_console() -> str:
 
 def get_trackly_cli_argv() -> List[str]:
     """Argv prefix to invoke the Trackly CLI (same as `trackly` when on PATH)."""
+    # Prefer invoking the actual installed module script via python.exe.
+    # This is more reliable than relying on PATH from a detached daemon process.
+    spec = importlib.util.find_spec("trackly")
+    origin = getattr(spec, "origin", None) if spec else None
+    if origin:
+        script = Path(origin).resolve()
+        if script.is_file():
+            return [_python_exe_for_console(), str(script)]
+
+    # Fallback to the console entrypoint if available.
     w = shutil.which("trackly")
     if w:
         return [w]
+
+    # Last fallback: repository-relative trackly.py
     root = Path(__file__).resolve().parent.parent
     return [_python_exe_for_console(), str(root / "trackly.py")]
 
@@ -56,45 +71,65 @@ def open_terminal_with_trackly(subcommand: str) -> None:
     """
     Open a new terminal window running `trackly SUBCOMMAND` (today, status, etc.).
     """
-    argv = get_trackly_cli_argv() + [subcommand]
-    if sys.platform == "win32":
-        creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-        subprocess.Popen(
-            ["cmd", "/k"] + argv,
-            creationflags=creationflags,
-            stdin=subprocess.DEVNULL,
-            close_fds=False,
-        )
-        return
-
-    # Linux: try common terminal emulators
-    joined = " ".join(shlex.quote(a) for a in argv)
-    shell_cmd = f'{joined}; echo ""; read -p "Press Enter to close..."'
-
-    candidates: List[List[str]] = [
-        ["gnome-terminal", "--", "bash", "-c", shell_cmd],
-        ["konsole", "-e", "bash", "-c", shell_cmd],
-        ["xfce4-terminal", "-e", f"bash -c {shlex.quote(shell_cmd)}"],
-        ["x-terminal-emulator", "-e", f"bash -c {shlex.quote(shell_cmd)}"],
-    ]
-    for cmd in candidates:
-        if shutil.which(cmd[0]):
-            try:
-                subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return
-            except OSError:
-                continue
-
-    # Fallback: run CLI in background (no new window)
     try:
+        argv = get_trackly_cli_argv() + [subcommand]
+        _log_tray_global(f"Launch request: subcommand={subcommand}, argv={argv}")
+        if sys.platform == "win32":
+            creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+            joined = subprocess.list2cmdline(argv)
+            try:
+                subprocess.Popen(
+                    ["cmd", "/c", "start", "", "cmd", "/k", joined],
+                    creationflags=creationflags,
+                    stdin=subprocess.DEVNULL,
+                    close_fds=False,
+                )
+                _log_tray_global("Windows launch success via cmd start")
+            except OSError:
+                # Fallback via PowerShell Start-Process.
+                subprocess.Popen(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-Command",
+                        f"Start-Process cmd -ArgumentList '/k {joined}'",
+                    ],
+                    creationflags=creationflags,
+                    stdin=subprocess.DEVNULL,
+                    close_fds=False,
+                )
+                _log_tray_global("Windows launch success via PowerShell fallback")
+            return
+
+        # Linux: try common terminal emulators
+        joined = " ".join(shlex.quote(a) for a in argv)
+        shell_cmd = f'{joined}; echo ""; read -p "Press Enter to close..."'
+
+        candidates: List[List[str]] = [
+            ["gnome-terminal", "--", "bash", "-c", shell_cmd],
+            ["konsole", "-e", "bash", "-c", shell_cmd],
+            ["xfce4-terminal", "-e", f"bash -c {shlex.quote(shell_cmd)}"],
+            ["x-terminal-emulator", "-e", f"bash -c {shlex.quote(shell_cmd)}"],
+        ]
+        for cmd in candidates:
+            if shutil.which(cmd[0]):
+                try:
+                    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    return
+                except OSError:
+                    continue
+
+        # Fallback: run CLI in background (no new window)
         subprocess.Popen(
             argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    except OSError:
-        pass
+        _log_tray_global("Non-Windows launch success via direct argv")
+    except Exception as e:
+        _log_tray_global(f"Launch failure ({subcommand}): {e}")
+        print(f"Tray launch error ({subcommand}): {e}")
 
 
 def _create_icon_image():
@@ -142,6 +177,60 @@ def _create_icon_image():
     return image
 
 
+def _tray_log_file(storage: "DataStorage") -> Path:
+    return storage.data_dir.parent / "tray.log"
+
+
+def _log_tray(storage: "DataStorage", message: str) -> None:
+    """Write tray diagnostics to a local file (pythonw has no visible stdout)."""
+    try:
+        p = _tray_log_file(storage)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now().isoformat()} | {message}\n")
+    except Exception:
+        pass
+
+
+def _log_tray_global(message: str) -> None:
+    """Best-effort tray logging when DataStorage instance is not in scope."""
+    candidates: List[Path] = []
+
+    # Normal LocalAppData path.
+    local_app_data = os.getenv("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(Path(local_app_data) / "Trackly" / "tray.log")
+
+    # Fallback for environments where LOCALAPPDATA is missing.
+    try:
+        candidates.append(Path.home() / "AppData" / "Local" / "Trackly" / "tray.log")
+    except Exception:
+        pass
+
+    # Windows Store Python often redirects to LocalCache\Local.
+    try:
+        exe_path = Path(sys.executable).resolve()
+        parts = [p.lower() for p in exe_path.parts]
+        if "packages" in parts:
+            idx = parts.index("packages")
+            base = Path(*exe_path.parts[:idx + 1])
+            candidates.append(base / "LocalCache" / "Local" / "Trackly" / "tray.log")
+    except Exception:
+        pass
+
+    seen = set()
+    for p in candidates:
+        key = str(p).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with open(p, "a", encoding="utf-8") as f:
+                f.write(f"{datetime.now().isoformat()} | {message}\n")
+        except Exception:
+            continue
+
+
 def run_tray_or_fallback(
     tracker: "TimeTracker",
     process_mgr: "ProcessManager",
@@ -156,12 +245,14 @@ def run_tray_or_fallback(
         import pystray
         from PIL import Image
     except ImportError:
+        _log_tray(storage, "pystray/Pillow not available; using fallback loop")
         _fallback_sleep_loop(tracker)
         return
 
     try:
         image = _create_icon_image()
     except Exception as e:
+        _log_tray(storage, f"Icon image creation failed: {e}")
         # Fallback to simple icon if creation fails
         from PIL import Image as PILImage
         image = PILImage.new("RGBA", (64, 64), (34, 139, 230, 255))
@@ -177,22 +268,44 @@ def run_tray_or_fallback(
         except:
             return "Trackly - Time Tracker"
 
-    def show_today(icon, item):
+    def show_today(*_):
         """Show today's summary in terminal"""
-        open_terminal_with_trackly("today")
+        try:
+            _log_tray(storage, "Tray action: open today requested")
+            threading.Thread(
+                target=open_terminal_with_trackly,
+                args=("today",),
+                daemon=True,
+                name="TrayOpenToday",
+            ).start()
+        except Exception as e:
+            _log_tray(storage, f"Tray action error (today): {e}")
+            print(f"Tray action error (today): {e}")
 
-    def show_status(icon, item):
+    def show_status(*_):
         """Show status in terminal"""
-        open_terminal_with_trackly("status")
+        try:
+            _log_tray(storage, "Tray action: open status requested")
+            threading.Thread(
+                target=open_terminal_with_trackly,
+                args=("status",),
+                daemon=True,
+                name="TrayOpenStatus",
+            ).start()
+        except Exception as e:
+            _log_tray(storage, f"Tray action error (status): {e}")
+            print(f"Tray action error (status): {e}")
 
-    def stop_tracking_handler(icon, item):
+    def stop_tracking_handler(icon, *_):
         """Stop tracking and exit"""
         try:
+            _log_tray(storage, "Tray action: stop requested")
             if tracker.is_running:
                 tracker.stop()
             process_mgr.unregister_process()
             icon.stop()
         except Exception as e:
+            _log_tray(storage, f"Tray stop error: {e}")
             # Force stop anyway
             icon.stop()
 
@@ -215,35 +328,42 @@ def run_tray_or_fallback(
         )
     )
 
-    icon = pystray.Icon(
-        "Trackly",
-        image,
-        get_tooltip(),
-        menu=menu
-    )
-    icon_holder[0] = icon
+    while tracker.is_running:
+        icon = pystray.Icon(
+            "Trackly",
+            image,
+            get_tooltip(),
+            menu=menu
+        )
+        icon_holder[0] = icon
 
-    def updater():
-        """Update tooltip periodically"""
-        while icon.visible:
-            try:
-                icon.title = get_tooltip()
-            except Exception:
-                pass
-            time.sleep(5)
+        def updater(local_icon):
+            """Update tooltip periodically"""
+            while local_icon.visible and tracker.is_running:
+                try:
+                    local_icon.title = get_tooltip()
+                except Exception as e:
+                    _log_tray(storage, f"Tray tooltip update error: {e}")
+                time.sleep(5)
 
-    def setup_icon(icon_obj):
-        """Setup icon on start"""
-        icon_obj.visible = True
-        threading.Thread(target=updater, daemon=True, name="TrayUpdater").start()
+        def setup_icon(icon_obj):
+            """Setup icon on start"""
+            icon_obj.visible = True
+            _log_tray(storage, "Tray icon started")
+            threading.Thread(target=updater, args=(icon_obj,), daemon=True, name="TrayUpdater").start()
 
-    try:
-        icon.run(setup=setup_icon)
-    except Exception as e:
-        print(f"Tray icon error: {e}")
-        _fallback_sleep_loop(tracker)
-    finally:
-        icon_holder[0] = None
+        try:
+            icon.run(setup=setup_icon)
+            _log_tray(storage, "Tray icon loop exited")
+        except Exception as e:
+            _log_tray(storage, f"Tray icon error: {e}")
+        finally:
+            icon_holder[0] = None
+
+        # If tracking is still running but tray loop ended, restart tray.
+        if tracker.is_running:
+            _log_tray(storage, "Tray icon exited unexpectedly; restarting in 2s")
+            time.sleep(2)
 
 
 def _fallback_sleep_loop(tracker: "TimeTracker") -> None:

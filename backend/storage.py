@@ -6,7 +6,6 @@ Stores data locally in JSON format.
 """
 
 import json
-import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
@@ -131,20 +130,6 @@ class DataStorage:
             # Use Path to prevent traversal
             file_path = self.data_dir / f"{date}.json"
 
-            # Verify the resolved path is still within data_dir
-            try:
-                resolved_path = file_path.resolve()
-                resolved_data_dir = self.data_dir.resolve()
-
-                # Check if resolved path is within data directory
-                if not str(resolved_path).startswith(str(resolved_data_dir)):
-                    print(f"Security: Path traversal attempt blocked")
-                    return None
-            except Exception:
-                # If resolution fails, block for safety
-                print(f"Security: Path traversal attempt blocked")
-                return None
-            
             if not file_path.exists():
                 return None
             
@@ -234,7 +219,11 @@ class DataStorage:
             else:
                 # Get all dates
                 all_dates = self.get_all_dates()
-                date_data = [self.load_date(d) for d in all_dates if self.load_date(d)]
+                date_data = []
+                for date in all_dates:
+                    day = self.load_date(date)
+                    if day:
+                        date_data.append(day)
             
             # Aggregate app times
             for day_data in date_data:

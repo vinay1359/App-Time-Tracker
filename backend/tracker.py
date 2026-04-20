@@ -65,6 +65,38 @@ class TimeTracker:
         
         # Callbacks
         self.on_app_change: Optional[Callable] = None
+
+    @staticmethod
+    def _build_activity_label(app_name: str, window_title: str) -> str:
+        """
+        Build a user-friendly activity label.
+
+        Includes active window context so reports can distinguish what the user
+        was viewing within the same app (e.g., different browser tabs/videos).
+        """
+        app = (app_name or "Unknown App").strip()
+        title = " ".join((window_title or "").split()).strip()
+
+        if not title:
+            return app
+
+        ignored_titles = {
+            "program manager",
+            "default ime",
+            "msctfime ui",
+        }
+        if title.lower() in ignored_titles:
+            return app
+
+        # Avoid duplicate labels like "Visual Studio Code - Visual Studio Code".
+        if title.lower() == app.lower():
+            return app
+
+        # Keep labels readable in CLI tables.
+        if len(title) > 80:
+            title = title[:77].rstrip() + "..."
+
+        return f"{app} | {title}"
         
     def start(self) -> bool:
         """
@@ -253,21 +285,22 @@ class TimeTracker:
                 return
             
             app_name, window_title = window_info
+            activity_label = self._build_activity_label(app_name, window_title)
             
             # Check if app changed
-            if app_name != self.current_app:
+            if activity_label != self.current_app:
                 # Save time for previous app
                 if self.current_app and self.current_app_start:
                     elapsed = (datetime.now() - self.current_app_start).total_seconds()
                     self.today_data[self.current_app] += elapsed
                 
                 # Switch to new app
-                self.current_app = app_name
+                self.current_app = activity_label
                 self.current_app_start = datetime.now()
                 
                 # Trigger callback if set
                 if self.on_app_change:
-                    self.on_app_change(app_name)
+                    self.on_app_change(activity_label)
         
         except Exception as e:
             # Silently handle errors to keep tracking running
