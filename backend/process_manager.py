@@ -97,7 +97,7 @@ class ProcessManager:
             if not joined.strip() and ("python" in name):
                 return True
             
-            # Another Python running a different script — stale PID (need argv past the exe)
+            # Another Python running a different script: stale PID (need argv past the exe)
             if "python" in name and len(cmdline) >= 2:
                 script_blob = " ".join(cmdline[1:]).lower()
                 if "trackly_daemon" not in script_blob and "trackly~" not in script_blob:
@@ -107,7 +107,7 @@ class ProcessManager:
                         pass
                     return False
             
-            # Non-Python at this PID — stale
+            # Non-Python at this PID: stale
             if "python" not in name:
                 try:
                     self.pid_file.unlink()

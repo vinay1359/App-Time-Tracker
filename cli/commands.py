@@ -6,10 +6,12 @@ Implements all CLI commands with clean, professional output
 import sys
 import platform
 import subprocess
+import re
 from datetime import datetime
 from typing import Optional
+from rich import box
 from rich.console import Console
-from rich.table import Table
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm
 
@@ -22,12 +24,150 @@ if platform.system() == 'Windows':
 
 from .formatters import (
     format_duration, create_app_table, create_summary_panel,
-    create_status_panel, print_success, print_error,
-    print_warning, print_info
+    print_success, print_error, print_warning, print_info
 )
 from .banner import show_banner, VERSION
+from backend.config import ConfigStore
 
-console = Console(force_terminal=True, legacy_windows=False)
+console = Console(legacy_windows=False, highlight=False)
+
+
+HELP_TOPICS = {
+    "start": {
+        "usage": "trackly start",
+        "summary": "Start background tracking.",
+        "details": [
+            "Starts a detached Trackly process and begins recording active application time.",
+            "Tracking continues after the terminal closes. Use trackly stop to end it.",
+        ],
+        "examples": ["trackly start"],
+    },
+    "stop": {
+        "usage": "trackly stop",
+        "summary": "Stop background tracking.",
+        "details": [
+            "Stops the running tracker process and saves the latest totals.",
+            "The command prints a short session summary after the process stops.",
+        ],
+        "examples": ["trackly stop"],
+    },
+    "status": {
+        "usage": "trackly status",
+        "summary": "Show whether tracking is running.",
+        "details": [
+            "Shows process status, uptime, CPU, memory, and today's tracked time.",
+        ],
+        "examples": ["trackly status"],
+    },
+    "today": {
+        "usage": "trackly today",
+        "summary": "Show today's app usage.",
+        "details": [
+            "Displays total tracked time and an app-by-app breakdown for the current day.",
+        ],
+        "examples": ["trackly today"],
+    },
+    "history": {
+        "usage": "trackly history [YYYY-MM-DD]",
+        "summary": "List tracked dates or inspect one day.",
+        "details": [
+            "Without a date, lists recent days that have tracking data.",
+            "With a date, shows the app breakdown for that day.",
+        ],
+        "examples": ["trackly history", "trackly history 2026-05-28"],
+    },
+    "summary": {
+        "usage": "trackly summary",
+        "summary": "Show all-time usage by app.",
+        "details": [
+            "Aggregates all saved days and ranks applications by total tracked time.",
+        ],
+        "examples": ["trackly summary"],
+    },
+    "export": {
+        "usage": "trackly export [FILE.json] | trackly export --csv [FILE.csv]",
+        "summary": "Export your local data.",
+        "details": [
+            "JSON keeps Trackly's full data shape.",
+            "CSV is better for spreadsheets and simple analysis.",
+        ],
+        "examples": ["trackly export", "trackly export backup.json", "trackly export --csv report.csv"],
+    },
+    "import-csv": {
+        "usage": "trackly import-csv FILE.csv",
+        "summary": "Import Trackly CSV rows.",
+        "details": [
+            "Merges rows into existing daily totals. CSV must include date, app, and seconds columns.",
+        ],
+        "examples": ["trackly import-csv report.csv"],
+    },
+    "privacy": {
+        "usage": "trackly privacy [app-only|browser-tabs|titles]",
+        "summary": "Choose how much window context is stored.",
+        "details": [
+            "app-only stores only application names and is the default.",
+            "browser-tabs stores titles only for known browsers.",
+            "titles stores all active window titles and should be used only when you want that detail.",
+        ],
+        "examples": ["trackly privacy", "trackly privacy app-only", "trackly privacy browser-tabs"],
+    },
+    "idle": {
+        "usage": "trackly idle [on|off|threshold DURATION]",
+        "summary": "Configure idle-time exclusion.",
+        "details": [
+            "Idle detection prevents time away from the keyboard from inflating app totals.",
+            "Durations can use s, m, or h, such as 45s, 10m, or 1h.",
+        ],
+        "examples": ["trackly idle", "trackly idle on", "trackly idle threshold 10m"],
+    },
+    "adjust": {
+        "usage": "trackly adjust APP DURATION [YYYY-MM-DD]",
+        "summary": "Manually add or remove time.",
+        "details": [
+            "Use this when automatic tracking missed time or counted too much.",
+            "Positive durations add time. Negative durations subtract time.",
+        ],
+        "examples": ['trackly adjust "Visual Studio Code" 30m', 'trackly adjust "Google Chrome" -15m 2026-05-28'],
+    },
+    "clear": {
+        "usage": "trackly clear",
+        "summary": "Delete all local tracking history.",
+        "details": [
+            "Requires two confirmations because the operation cannot be undone.",
+        ],
+        "examples": ["trackly clear"],
+    },
+    "sysinfo": {
+        "usage": "trackly sysinfo",
+        "summary": "Show platform and storage diagnostics.",
+        "details": [
+            "Useful when checking whether Windows or Linux dependencies are available.",
+        ],
+        "examples": ["trackly sysinfo"],
+    },
+    "help": {
+        "usage": "trackly help [COMMAND]",
+        "summary": "Show command help.",
+        "details": [
+            "Use trackly help for the overview, or trackly help COMMAND for focused help.",
+        ],
+        "examples": ["trackly help", "trackly help privacy"],
+    },
+    "version": {
+        "usage": "trackly version",
+        "summary": "Show the installed Trackly version.",
+        "details": ["Useful when reporting bugs or confirming an upgrade."],
+        "examples": ["trackly version"],
+    },
+}
+
+
+HELP_GROUPS = [
+    ("Daily workflow", ["start", "stop", "status", "today"]),
+    ("Reports", ["history", "summary"]),
+    ("Data", ["export", "import-csv", "adjust", "clear"]),
+    ("Settings", ["privacy", "idle", "sysinfo", "version"]),
+]
 
 
 class CommandHandler:
@@ -45,6 +185,7 @@ class CommandHandler:
         self.tracker = tracker
         self.storage = storage
         self.process_mgr = process_mgr
+        self.config_store = ConfigStore()
     
     def start(self):
         """Start tracking in background"""
@@ -134,11 +275,10 @@ class CommandHandler:
             
             print_success("Tracking started in background")
             
-            # Show important information
-            console.print("[yellow bold]⚠️  IMPORTANT:[/yellow bold]")
-            console.print("  • Tracker is now running in the background")
-            console.print("  • It will continue even if you close this window")
-            console.print("  • Your activity is being monitored and saved locally\n")
+            console.print("[cyan bold]Background tracking is on[/cyan bold]")
+            console.print("  Runs after this terminal closes")
+            console.print("  Stores data locally on this machine")
+            console.print("  Uses app-only tracking by default\n")
             
             console.print("[cyan]Commands:[/cyan]")
             console.print("  [green]trackly status[/green]  - Check tracking status")
@@ -210,7 +350,7 @@ class CommandHandler:
             # Create status text
             from rich.text import Text
             status_text = Text()
-            status_text.append("✅ TRACKING ACTIVE\n\n", style="green bold")
+            status_text.append("TRACKING ACTIVE\n\n", style="green bold")
             
             # Session info
             uptime = proc_info.get("uptime_seconds", 0)
@@ -231,6 +371,7 @@ class CommandHandler:
                 status_text,
                 title="Tracking Status",
                 border_style="green",
+                box=box.ASCII,
                 padding=(1, 2)
             )
             console.print(panel)
@@ -247,8 +388,8 @@ class CommandHandler:
             # Not running
             console.print()
             from rich.text import Text
-            text = Text("⭕ Tracking is not active", style="yellow")
-            panel = Panel(text, title="Status", border_style="yellow")
+            text = Text("Tracking is not active", style="yellow")
+            panel = Panel(text, title="Status", border_style="yellow", box=box.ASCII)
             console.print(panel)
             console.print("\n[cyan]Run 'trackly start' to begin tracking[/cyan]\n")
     
@@ -422,23 +563,11 @@ class CommandHandler:
     def export(self, output_file: Optional[str] = None):
         """Export all data to JSON"""
         try:
-            # Validate output filename if provided
-            if output_file:
-                import os
-                import re
-                # Get just the filename, not the path
-                filename = os.path.basename(output_file)
-                # Validate filename (alphanumeric, underscore, hyphen, dot only)
-                if not re.match(r'^[\w\-. ]+\.json$', filename, re.IGNORECASE):
-                    print_error("Invalid filename. Use only letters, numbers, underscore, hyphen, and spaces.")
-                    console.print("[dim]Example: my_export_2026.json[/dim]\n")
-                    return
-                # Use only the sanitized filename in current directory
-                output_file = filename
+            output_file = self._validate_local_filename(output_file, ".json")
             
             file_path = self.storage.export_all(output_file)
             
-            print_success(f"Data exported successfully")
+            print_success("Data exported successfully")
             console.print(f"[cyan]File:[/cyan] {file_path}\n")
             
             # Show file info
@@ -448,11 +577,134 @@ class CommandHandler:
         
         except Exception as e:
             print_error(f"Export failed: {str(e)}")
+
+    def export_csv(self, output_file: Optional[str] = None):
+        """Export all data to CSV"""
+        try:
+            output_file = self._validate_local_filename(
+                output_file,
+                ".csv",
+                default_prefix="trackly_export",
+            )
+            file_path = self.storage.export_csv(output_file)
+            print_success("CSV exported successfully")
+            console.print(f"[cyan]File:[/cyan] {file_path}\n")
+        except Exception as e:
+            print_error(f"CSV export failed: {str(e)}")
+
+    def import_csv(self, input_file: Optional[str] = None):
+        """Import data from CSV"""
+        if not input_file:
+            print_error("CSV filename is required")
+            console.print("[dim]Example: trackly import-csv trackly_export.csv[/dim]\n")
+            return
+
+        try:
+            input_file = self._validate_local_filename(input_file, ".csv")
+            result = self.storage.import_csv(input_file, merge=True)
+            print_success("CSV imported successfully")
+            console.print(
+                f"[cyan]Rows:[/cyan] {result['rows']}  "
+                f"[cyan]Dates updated:[/cyan] {result['dates']}\n"
+            )
+        except Exception as e:
+            print_error(f"CSV import failed: {str(e)}")
+
+    def privacy(self, mode: Optional[str] = None):
+        """Show or update privacy mode"""
+        if not mode:
+            config = self.config_store.load()
+            console.print()
+            console.print("[cyan bold]Privacy Mode:[/cyan bold]")
+            console.print(f"  Current: [green]{config.privacy_mode}[/green]")
+            console.print("\n[cyan]Available modes:[/cyan]")
+            console.print("  [green]app-only[/green]      Store only application names")
+            console.print("  [green]browser-tabs[/green]  Store titles only for browser windows")
+            console.print("  [green]titles[/green]        Store all active window titles\n")
+            return
+
+        normalized = mode.strip().lower().replace("-", "_")
+        if normalized not in {"app_only", "browser_tabs", "titles"}:
+            print_error("Invalid privacy mode")
+            console.print("[dim]Use: app-only, browser-tabs, or titles[/dim]\n")
+            return
+
+        config = self.config_store.update(
+            privacy_mode=normalized,
+            browser_tab_tracking_enabled=(normalized == "browser_tabs"),
+        )
+        print_success(f"Privacy mode set to {config.privacy_mode}")
+        if self.process_mgr.is_running():
+            console.print("[yellow]Restart tracking for this change to take effect.[/yellow]\n")
+
+    def idle(self, args: list[str]):
+        """Show or update idle detection settings"""
+        if not args:
+            config = self.config_store.load()
+            console.print()
+            console.print("[cyan bold]Idle Detection:[/cyan bold]")
+            console.print(f"  Enabled: [green]{config.idle_detection_enabled}[/green]")
+            console.print(
+                f"  Threshold: [green]{format_duration(config.idle_threshold_seconds)}[/green]"
+            )
+            console.print(f"  Count grace period: [green]{config.count_idle_grace}[/green]\n")
+            console.print("[cyan]Examples:[/cyan]")
+            console.print("  [green]trackly idle on[/green]")
+            console.print("  [green]trackly idle off[/green]")
+            console.print("  [green]trackly idle threshold 10m[/green]\n")
+            return
+
+        action = args[0].lower()
+        if action in {"on", "enable", "enabled"}:
+            self.config_store.update(idle_detection_enabled=True)
+            print_success("Idle detection enabled")
+        elif action in {"off", "disable", "disabled"}:
+            self.config_store.update(idle_detection_enabled=False)
+            print_success("Idle detection disabled")
+        elif action == "threshold" and len(args) >= 2:
+            seconds = self._parse_duration(args[1])
+            if seconds < 30:
+                print_error("Idle threshold must be at least 30 seconds")
+                return
+            self.config_store.update(idle_threshold_seconds=int(seconds))
+            print_success(f"Idle threshold set to {format_duration(seconds)}")
+        else:
+            print_error("Invalid idle command")
+            console.print("[dim]Use: trackly idle, idle on, idle off, or idle threshold 10m[/dim]\n")
+            return
+
+        if self.process_mgr.is_running():
+            console.print("[yellow]Restart tracking for this change to take effect.[/yellow]\n")
+
+    def adjust(self, args: list[str]):
+        """Manually correct tracked time"""
+        if len(args) < 2:
+            print_error("Application name and duration are required")
+            console.print("[dim]Example: trackly adjust \"Visual Studio Code\" 30m[/dim]")
+            console.print("[dim]Example: trackly adjust \"Google Chrome\" -15m 2026-05-28[/dim]\n")
+            return
+
+        app_name = args[0]
+        try:
+            seconds = self._parse_duration(args[1], allow_negative=True)
+        except ValueError as e:
+            print_error(str(e))
+            return
+
+        date = args[2] if len(args) >= 3 else datetime.now().strftime("%Y-%m-%d")
+        try:
+            updated = self.storage.apply_correction(date, app_name, seconds)
+            print_success("Manual correction applied")
+            total = updated.get("total_time", 0)
+            console.print(f"[cyan]Date:[/cyan] {date}")
+            console.print(f"[cyan]Total now:[/cyan] {format_duration(total)}\n")
+        except Exception as e:
+            print_error(f"Correction failed: {str(e)}")
     
     def clear(self):
         """Clear all tracking data"""
         console.print()
-        console.print("[yellow bold]⚠️  WARNING:[/yellow bold]")
+        console.print("[yellow bold]Warning[/yellow bold]")
         console.print("This will permanently delete ALL tracking data.\n")
         
         # Show what will be deleted
@@ -479,51 +731,45 @@ class CommandHandler:
         else:
             print_error("Failed to clear data")
     
-    def help(self):
+    def help(self, command: Optional[str] = None):
         """Show help information"""
         show_banner()
-        
-        console.print("[cyan bold]Available Commands:[/cyan bold]\n")
-        
-        # Create commands table
-        table = Table(show_header=False, box=None, padding=(0, 2))
-        table.add_column("Command", style="green")
-        table.add_column("Description", style="dim")
-        
-        commands = [
-            ("trackly start", "Start tracking in background"),
-            ("trackly stop", "Stop tracking and save data"),
-            ("trackly status", "Check if tracking is active"),
-            ("trackly today", "View today's summary"),
-            ("trackly history", "List all tracked dates"),
-            ("trackly history DATE", "View specific date (YYYY-MM-DD)"),
-            ("trackly summary", "Summary by application (all time)"),
-            ("trackly export", "Export all data to JSON"),
-            ("trackly clear", "Delete all tracking data"),
-            ("trackly sysinfo", "Show system and platform information"),
-            ("trackly help", "Show this help message"),
-            ("trackly version", "Show version information"),
-        ]
-        
-        for cmd, desc in commands:
-            table.add_row(cmd, desc)
-        
-        console.print(table)
-        
-        console.print("\n[cyan bold]Examples:[/cyan bold]\n")
-        console.print("  [green]trackly start[/green]              # Start tracking")
-        console.print("  [green]trackly status[/green]             # Check status")
-        console.print("  [green]trackly today[/green]              # View today")
-        console.print("  [green]trackly history 2026-01-15[/green] # View specific date")
-        console.print("  [green]trackly export[/green]             # Export data\n")
-        
-        console.print("[yellow bold]⚠️  Background Tracking:[/yellow bold]")
-        console.print("  Once started, tracking runs as a background process.")
-        console.print("  It continues even if you close the terminal.")
-        console.print("  A system tray icon shows session time (hover); use the menu to open today's summary in CMD/terminal.")
-        console.print("  Use 'trackly stop' to stop tracking.\n")
-        
-        console.print("[cyan]Data Location:[/cyan]")
+
+        if command:
+            topic = HELP_TOPICS.get(command.lower())
+            if not topic:
+                print_error(f"No help topic for '{command}'")
+                console.print("[dim]Run 'trackly help' to see available commands.[/dim]\n")
+                return
+
+            console.print(f"[cyan bold]{escape(topic['usage'])}[/cyan bold]")
+            console.print(f"{topic['summary']}\n")
+            for detail in topic["details"]:
+                console.print(f"  - {detail}")
+            console.print()
+            console.print("[cyan]Examples[/cyan]")
+            for example in topic["examples"]:
+                console.print(f"  {example}")
+            console.print()
+            return
+
+        console.print("[cyan bold]Commands[/cyan bold]\n")
+
+        for group_name, command_names in HELP_GROUPS:
+            console.print(f"[cyan]{group_name}[/cyan]")
+            for name in command_names:
+                topic = HELP_TOPICS[name]
+                console.print(f"  [green]{name:<10}[/green] {topic['summary']}")
+            console.print()
+
+        console.print("[cyan]Useful first run[/cyan]")
+        console.print("  trackly privacy app-only")
+        console.print("  trackly idle threshold 10m")
+        console.print("  trackly start")
+        console.print()
+        console.print("[dim]Use 'trackly help COMMAND' for details, for example 'trackly help export'.[/dim]\n")
+
+        console.print("[cyan]Data location[/cyan]")
         storage_info = self.storage.get_storage_info()
         console.print(f"  {storage_info.get('location', 'Unknown')}\n")
     
@@ -548,29 +794,87 @@ class CommandHandler:
             console.print(f"  [green]Display Server:[/green] {session_type}")
         
         console.print()
-        
+
         # Check dependencies
         deps_ok, deps_msg = check_platform_dependencies()
-        
+
         if deps_ok:
-            console.print("[green]✓ All platform dependencies available[/green]")
+            console.print("[green]OK All platform dependencies available[/green]")
         else:
-            console.print("[yellow]⚠ Missing dependencies:[/yellow]")
+            console.print("[yellow]Missing dependencies:[/yellow]")
             console.print(f"[dim]{deps_msg}[/dim]")
-        
+
         console.print()
-        
+
         # Data directory
         data_dir = get_data_directory()
         console.print(f"[cyan]Data Directory:[/cyan]")
         console.print(f"  {data_dir}")
-        
+
         # Storage info
         storage_info = self.storage.get_storage_info()
         if storage_info.get('exists'):
             console.print(f"\n[cyan]Storage Stats:[/cyan]")
             console.print(f"  Files: {storage_info.get('file_count', 0)}")
             console.print(f"  Size: {storage_info.get('total_size_mb', 0):.2f} MB")
-        
+
         console.print()
+
+    @staticmethod
+    def _parse_duration(value: str, allow_negative: bool = False) -> float:
+        """Parse durations like 30m, 1h, 1h30m, 45s."""
+        raw = value.strip().lower().replace(" ", "")
+        sign = 1
+        if raw.startswith("-"):
+            if not allow_negative:
+                raise ValueError("Negative durations are not allowed here")
+            sign = -1
+            raw = raw[1:]
+        elif raw.startswith("+"):
+            raw = raw[1:]
+
+        if not raw:
+            raise ValueError("Duration is required")
+
+        matches = re.findall(r"(\d+(?:\.\d+)?)(h|m|s)", raw)
+        if not matches:
+            raise ValueError("Use a duration like 30m, 1h, 1h30m, or -15m")
+
+        consumed = "".join(f"{num}{unit}" for num, unit in matches)
+        if consumed != raw:
+            raise ValueError("Use a duration like 30m, 1h, 1h30m, or -15m")
+
+        total = 0.0
+        for number, unit in matches:
+            amount = float(number)
+            if unit == "h":
+                total += amount * 3600
+            elif unit == "m":
+                total += amount * 60
+            else:
+                total += amount
+
+        return sign * total
+
+    @staticmethod
+    def _validate_local_filename(
+        filename: Optional[str],
+        suffix: str,
+        default_prefix: Optional[str] = None,
+    ) -> Optional[str]:
+        if not filename:
+            return None
+
+        import os
+
+        basename = os.path.basename(filename)
+        if basename != filename:
+            raise ValueError("Use a filename in the current directory, not a path")
+        if not basename.lower().endswith(suffix):
+            raise ValueError(f"Filename must end with {suffix}")
+        if not re.match(r'^[\w\-. ]+$', basename, re.IGNORECASE):
+            raise ValueError("Filename contains unsupported characters")
+        if default_prefix and not basename:
+            return f"{default_prefix}{suffix}"
+        return basename
 

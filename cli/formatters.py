@@ -7,9 +7,9 @@ import sys
 import platform
 from datetime import timedelta
 from typing import Dict, List
+from rich import box
 from rich.console import Console
 from rich.table import Table
-from rich.progress import Progress, BarColumn, TextColumn
 from rich.panel import Panel
 from rich.text import Text
 
@@ -20,7 +20,7 @@ if platform.system() == 'Windows':
     except AttributeError:
         pass
 
-console = Console(force_terminal=True, legacy_windows=False)
+console = Console(legacy_windows=False, highlight=False)
 
 
 def format_duration(seconds: float) -> str:
@@ -73,7 +73,7 @@ def create_app_table(apps: List[Dict], title: str = "Application Usage") -> Tabl
     Returns:
         Rich Table object
     """
-    table = Table(title=title, show_header=True, header_style="bold cyan")
+    table = Table(title=title, show_header=True, header_style="bold cyan", box=box.ASCII)
     
     table.add_column("Application", style="cyan", no_wrap=True)
     table.add_column("Time", justify="right", style="green")
@@ -85,9 +85,9 @@ def create_app_table(apps: List[Dict], title: str = "Application Usage") -> Tabl
         time_seconds = app.get("time", 0)
         percentage = app.get("percentage", 0)
         
-        # Create progress bar
+        # Create an ASCII progress bar so output is readable on every terminal.
         bar_length = int(percentage / 100 * 30)
-        bar = "█" * bar_length + "░" * (30 - bar_length)
+        bar = "#" * bar_length + "-" * (30 - bar_length)
         
         table.add_row(
             name,
@@ -114,19 +114,20 @@ def create_summary_panel(data: Dict) -> Panel:
     date = data.get("date", "Unknown")
     
     summary_text = Text()
-    summary_text.append("📅 Date: ", style="bold")
+    summary_text.append("Date: ", style="bold")
     summary_text.append(f"{date}\n", style="cyan")
     
-    summary_text.append("⏱️  Total Time: ", style="bold")
+    summary_text.append("Total Time: ", style="bold")
     summary_text.append(f"{format_duration(total_time)}\n", style="green bold")
     
-    summary_text.append("📱 Applications: ", style="bold")
+    summary_text.append("Applications: ", style="bold")
     summary_text.append(f"{app_count}", style="yellow")
     
     return Panel(
         summary_text,
         title="Summary",
         border_style="cyan",
+        box=box.ASCII,
         padding=(1, 2)
     )
 
@@ -145,16 +146,16 @@ def create_status_panel(status: Dict) -> Panel:
     is_paused = status.get("is_paused", False)
     
     if not is_running:
-        text = Text("⭕ Tracking is not active", style="yellow")
-        return Panel(text, title="Status", border_style="yellow")
+        text = Text("Tracking is not active", style="yellow")
+        return Panel(text, title="Status", border_style="yellow", box=box.ASCII)
     
     status_text = Text()
     
     # Status indicator
     if is_paused:
-        status_text.append("⏸️  PAUSED\n\n", style="yellow bold")
+        status_text.append("PAUSED\n\n", style="yellow bold")
     else:
-        status_text.append("✅ TRACKING ACTIVE\n\n", style="green bold")
+        status_text.append("TRACKING ACTIVE\n\n", style="green bold")
     
     # Session duration
     session_duration = status.get("session_duration", 0)
@@ -181,25 +182,26 @@ def create_status_panel(status: Dict) -> Panel:
         status_text,
         title="Tracking Status",
         border_style="green" if not is_paused else "yellow",
+        box=box.ASCII,
         padding=(1, 2)
     )
 
 
 def print_success(message: str):
     """Print success message"""
-    console.print(f"\n[green]✓[/green] {message}\n")
+    console.print(f"\n[green]OK[/green] {message}\n")
 
 
 def print_error(message: str):
     """Print error message"""
-    console.print(f"\n[red]✗[/red] {message}\n")
+    console.print(f"\n[red]ERROR[/red] {message}\n")
 
 
 def print_warning(message: str):
     """Print warning message"""
-    console.print(f"\n[yellow]⚠[/yellow] {message}\n")
+    console.print(f"\n[yellow]WARN[/yellow] {message}\n")
 
 
 def print_info(message: str):
     """Print info message"""
-    console.print(f"\n[cyan]ℹ[/cyan] {message}\n")
+    console.print(f"\n[cyan]INFO[/cyan] {message}\n")

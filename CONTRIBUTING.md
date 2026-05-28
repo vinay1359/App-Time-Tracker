@@ -154,17 +154,17 @@ except SpecificException as e:
 
 ```
 App-Time-Tracker/
-├── backend/          # Core tracking logic
-│   ├── tracker.py
-│   ├── storage.py
-│   ├── process_manager.py
-│   └── platform_utils.py
-├── cli/              # Command-line interface
-│   ├── commands.py
-│   ├── formatters.py
-│   └── banner.py
-├── trackly.py        # Main entry point
-└── trackly_daemon.py # Background daemon
+|-- backend/          # Core tracking logic
+|   |-- tracker.py
+|   |-- storage.py
+|   |-- process_manager.py
+|   `-- platform_utils.py
+|-- cli/              # Command-line interface
+|   |-- commands.py
+|   |-- formatters.py
+|   `-- banner.py
+|-- trackly.py        # Main entry point
+`-- trackly_daemon.py # Background daemon
 ```
 
 - **backend/**: Low-level functionality, no CLI output

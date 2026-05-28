@@ -5,15 +5,20 @@ Monitors active windows and tracks application usage.
 Designed to run efficiently in the background.
 """
 
-import time
 import threading
+import time
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Callable, Any
 from collections import defaultdict
 
 try:
     import psutil
-    from backend.platform_utils import get_active_window_info, check_platform_dependencies
+    from backend.config import ConfigStore, TrackerConfig
+    from backend.platform_utils import (
+        get_active_window_info,
+        get_idle_seconds,
+        check_platform_dependencies,
+    )
 except ImportError as e:
     raise ImportError(
         f"Missing required dependency: {e.name}\n"
@@ -39,7 +44,28 @@ class TimeTracker:
     Runs in a background thread for non-blocking operation.
     """
     
-    def __init__(self, storage, check_interval: int = 2):
+    BROWSER_APPS = {
+        "Google Chrome",
+        "Chrome",
+        "Microsoft Edge",
+        "Edge",
+        "Mozilla Firefox",
+        "Firefox",
+        "Brave Browser",
+        "Brave",
+        "Opera",
+        "Vivaldi",
+        "Chromium",
+        "Safari",
+    }
+
+    def __init__(
+        self,
+        storage,
+        check_interval: int = 2,
+        checkpoint_interval: int = 10,
+        config: Optional[TrackerConfig] = None,
+    ):
         """
         Initialize the time tracker
         
@@ -49,6 +75,8 @@ class TimeTracker:
         """
         self.storage = storage
         self.check_interval = check_interval
+        self.checkpoint_interval = checkpoint_interval
+        self.config = config or ConfigStore().load()
         
         # Tracking state
         self.is_running = False
@@ -59,6 +87,9 @@ class TimeTracker:
         self.session_start: Optional[datetime] = None
         self.current_app: Optional[str] = None
         self.current_app_start: Optional[datetime] = None
+        self.is_idle = False
+        self.last_idle_seconds: Optional[float] = None
+        self.next_checkpoint_at = 0.0
         
         # Today's data: {app_name: total_seconds}
         self.today_data: Dict[str, float] = defaultdict(float)
@@ -66,8 +97,7 @@ class TimeTracker:
         # Callbacks
         self.on_app_change: Optional[Callable] = None
 
-    @staticmethod
-    def _build_activity_label(app_name: str, window_title: str) -> str:
+    def _build_activity_label(self, app_name: str, window_title: str) -> str:
         """
         Build a user-friendly activity label.
 
@@ -76,6 +106,17 @@ class TimeTracker:
         """
         app = (app_name or "Unknown App").strip()
         title = " ".join((window_title or "").split()).strip()
+
+        if self.config.privacy_mode == "app_only":
+            return app
+
+        browser_names = {browser.lower() for browser in self.BROWSER_APPS}
+        if (
+            self.config.privacy_mode == "browser_tabs"
+            and self.config.browser_tab_tracking_enabled
+            and app.lower() not in browser_names
+        ):
+            return app
 
         if not title:
             return app
@@ -111,9 +152,12 @@ class TimeTracker:
         self.is_running = True
         self.is_paused = False
         self.session_start = datetime.now()
+        self.is_idle = False
+        self.last_idle_seconds = None
+        self.next_checkpoint_at = time.monotonic() + self.checkpoint_interval
         
         # Load today's existing data
-        self.today_data = self.storage.load_today()
+        self.today_data = defaultdict(float, self.storage.load_today())
         
         # Start background thread
         self.tracking_thread = threading.Thread(
@@ -139,9 +183,7 @@ class TimeTracker:
         self.is_running = False
         
         # Save current app time
-        if self.current_app and self.current_app_start:
-            elapsed = (datetime.now() - self.current_app_start).total_seconds()
-            self.today_data[self.current_app] += elapsed
+        self._commit_current_app(datetime.now())
         
         # Save to storage
         self.storage.save_today(dict(self.today_data))
@@ -166,6 +208,8 @@ class TimeTracker:
         self.session_start = None
         self.current_app = None
         self.current_app_start = None
+        self.is_idle = False
+        self.last_idle_seconds = None
         
         return summary
     
@@ -265,9 +309,10 @@ class TimeTracker:
                 if not self.is_paused:
                     self._check_active_window()
                 
-                # Save data periodically (every 30 seconds)
-                if int(time.time()) % 30 == 0:
+                # Save data periodically so CLI reports stay fresh.
+                if time.monotonic() >= self.next_checkpoint_at:
                     self._save_checkpoint()
+                    self.next_checkpoint_at = time.monotonic() + self.checkpoint_interval
                 
                 time.sleep(self.check_interval)
             
@@ -279,6 +324,10 @@ class TimeTracker:
     def _check_active_window(self):
         """Check and record the currently active window"""
         try:
+            now = datetime.now()
+            if self._handle_idle(now):
+                return
+
             # Get active window info (cross-platform)
             window_info = get_active_window_info()
             if not window_info:
@@ -290,13 +339,12 @@ class TimeTracker:
             # Check if app changed
             if activity_label != self.current_app:
                 # Save time for previous app
-                if self.current_app and self.current_app_start:
-                    elapsed = (datetime.now() - self.current_app_start).total_seconds()
-                    self.today_data[self.current_app] += elapsed
+                self._commit_current_app(now)
                 
                 # Switch to new app
                 self.current_app = activity_label
-                self.current_app_start = datetime.now()
+                self.current_app_start = now
+                self.is_idle = False
                 
                 # Trigger callback if set
                 if self.on_app_change:
@@ -305,6 +353,51 @@ class TimeTracker:
         except Exception as e:
             # Silently handle errors to keep tracking running
             pass
+
+    def _handle_idle(self, now: datetime) -> bool:
+        """
+        Pause active-app accounting when the user is idle.
+
+        Returns True when the current loop should skip active-window tracking.
+        """
+        if not self.config.idle_detection_enabled:
+            self.is_idle = False
+            self.last_idle_seconds = None
+            return False
+
+        idle_seconds = get_idle_seconds()
+        self.last_idle_seconds = idle_seconds
+        if idle_seconds is None or idle_seconds < self.config.idle_threshold_seconds:
+            if self.is_idle:
+                self.current_app = None
+                self.current_app_start = None
+            self.is_idle = False
+            return False
+
+        if self.current_app and self.current_app_start:
+            if self.config.count_idle_grace:
+                idle_started = now - timedelta(seconds=idle_seconds)
+                counted_until = idle_started + timedelta(
+                    seconds=self.config.idle_threshold_seconds
+                )
+                self._commit_current_app(counted_until)
+            else:
+                self._commit_current_app(now - timedelta(seconds=idle_seconds))
+
+        self.current_app = None
+        self.current_app_start = None
+        self.is_idle = True
+        return True
+
+    def _commit_current_app(self, end_time: datetime) -> None:
+        """Add elapsed time for the current app up to end_time."""
+        if not self.current_app or not self.current_app_start:
+            return
+
+        elapsed = (end_time - self.current_app_start).total_seconds()
+        if elapsed > 0:
+            self.today_data[self.current_app] += elapsed
+        self.current_app_start = None
     
     def _save_checkpoint(self):
         """Save current data to storage (periodic backup)"""

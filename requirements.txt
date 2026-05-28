@@ -10,9 +10,9 @@ rich>=13.0.0
 # Date/time utilities
 python-dateutil>=2.8.0
 
-# System tray (Windows: built-in backend; Linux: needs GTK/AppIndicator — see README)
+# System tray (Windows: built-in backend; Linux: needs GTK/AppIndicator; see README)
 pystray>=0.19.0
-Pillow>=9.0.0
+Pillow>=12.2.0
 
 # Windows-specific dependencies
 pywin32>=305; sys_platform == 'win32'

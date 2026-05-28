@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """
-Trackly - Professional Time Tracking for Developers
+Trackly - Private app time tracking for Windows and Linux
 Main entry point for the command-line interface
 
 A clean, private, and professional time-tracking tool that runs in the background.
 """
 
 import sys
-import os
 import platform
 from pathlib import Path
-from typing import Optional
 
 # Configure UTF-8 encoding for Windows console
 if platform.system() == 'Windows':
@@ -24,8 +22,6 @@ if platform.system() == 'Windows':
 sys.path.insert(0, str(Path(__file__).parent))
 
 from rich.console import Console
-from rich.panel import Panel
-from rich.text import Text
 
 # Import backend components
 from backend.tracker import TimeTracker
@@ -36,7 +32,7 @@ from backend.process_manager import ProcessManager
 from cli.commands import CommandHandler
 from cli.banner import show_banner, VERSION
 
-console = Console(force_terminal=True, legacy_windows=False)
+console = Console(legacy_windows=False, highlight=False)
 
 
 def parse_args() -> tuple[str, list[str]]:
@@ -60,47 +56,70 @@ def main():
         process_mgr = ProcessManager()
         handler = CommandHandler(tracker, storage, process_mgr)
         
-        # Route commands
-        if command in ["start", "begin", "run"]:
+        if args and args[0].lower() in {"--help", "-h", "help"}:
+            handler.help(command)
+            return
+
+        # Route commands. Keep the public command set small and predictable.
+        if command == "start":
             handler.start()
         
-        elif command in ["stop", "end", "quit"]:
+        elif command == "stop":
             handler.stop()
         
-        elif command in ["status", "info", "check"]:
+        elif command == "status":
             handler.status()
         
-        elif command in ["today", "now"]:
+        elif command == "today":
             handler.today()
         
-        elif command in ["history", "past", "log"]:
+        elif command == "history":
             date = args[0] if args else None
             handler.history(date)
         
-        elif command in ["summary", "stats"]:
+        elif command == "summary":
             handler.summary()
         
-        elif command in ["export", "save"]:
-            output_file = args[0] if args else None
-            handler.export(output_file)
+        elif command == "export":
+            if args and args[0].lower() == "--csv":
+                output_file = args[1] if len(args) > 1 else None
+                handler.export_csv(output_file)
+            else:
+                output_file = args[0] if args else None
+                handler.export(output_file)
+
+        elif command == "import-csv":
+            input_file = args[0] if args else None
+            handler.import_csv(input_file)
+
+        elif command == "privacy":
+            mode = args[0] if args else None
+            handler.privacy(mode)
+
+        elif command == "idle":
+            handler.idle(args)
+
+        elif command == "adjust":
+            handler.adjust(args)
         
-        elif command in ["clear", "reset"]:
+        elif command == "clear":
             handler.clear()
         
-        elif command in ["sysinfo", "system", "platform"]:
+        elif command == "sysinfo":
             handler.sysinfo()
         
         elif command in ["help", "--help", "-h"]:
-            handler.help()
+            topic = args[0] if args else None
+            handler.help(topic)
         
         elif command in ["version", "--version", "-v"]:
             show_banner()
             console.print(f"\n[cyan bold]Trackly v{VERSION}[/cyan bold]")
-            console.print("[dim]Professional Time Tracking for Developers[/dim]\n")
+            console.print("[dim]Private app time tracking for Windows and Linux[/dim]\n")
         
         else:
             # Unknown command - show suggestion
-            console.print(f"\n[red]✗ Unknown command:[/red] [yellow]{command}[/yellow]\n")
+            console.print(f"\n[red]Unknown command:[/red] [yellow]{command}[/yellow]\n")
             suggest_command(command)
     
     except KeyboardInterrupt:
@@ -108,7 +127,7 @@ def main():
         sys.exit(0)
     
     except Exception as e:
-        console.print(f"\n[red bold]✗ Error:[/red bold] {str(e)}\n")
+        console.print(f"\n[red bold]Error:[/red bold] {str(e)}\n")
         console.print("[dim]Run 'trackly help' for usage information[/dim]\n")
         sys.exit(1)
 
@@ -119,7 +138,8 @@ def suggest_command(cmd: str):
     
     valid_commands = [
         "start", "stop", "status", "today", "history", 
-        "summary", "export", "clear", "sysinfo", "help", "version"
+        "summary", "export", "import-csv", "privacy",
+        "idle", "adjust", "clear", "sysinfo", "help", "version"
     ]
     
     suggestions = get_close_matches(cmd, valid_commands, n=3, cutoff=0.6)
