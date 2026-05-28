@@ -60,6 +60,59 @@ def get_active_window_info() -> Optional[Tuple[str, str]]:
         return None
 
 
+def get_idle_seconds() -> Optional[float]:
+    """
+    Return seconds since last user input, or None when unavailable.
+    """
+    platform_name = get_platform()
+
+    if platform_name == "windows":
+        return _get_idle_seconds_windows()
+    if platform_name == "linux":
+        return _get_idle_seconds_linux()
+    return None
+
+
+def _get_idle_seconds_windows() -> Optional[float]:
+    """Get idle time on Windows using GetLastInputInfo."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.UINT),
+                ("dwTime", wintypes.DWORD),
+            ]
+
+        last_input = LASTINPUTINFO()
+        last_input.cbSize = ctypes.sizeof(LASTINPUTINFO)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last_input)):
+            return None
+        if hasattr(ctypes.windll.kernel32, "GetTickCount64"):
+            tick_count = ctypes.windll.kernel32.GetTickCount64()
+        else:
+            tick_count = ctypes.windll.kernel32.GetTickCount()
+        return max(0, (tick_count - last_input.dwTime) / 1000.0)
+    except Exception:
+        return None
+
+
+def _get_idle_seconds_linux() -> Optional[float]:
+    """Get idle time on Linux when xprintidle is available."""
+    try:
+        import subprocess
+
+        output = subprocess.check_output(
+            ["xprintidle"],
+            stderr=subprocess.DEVNULL,
+            timeout=1,
+        ).decode("utf-8").strip()
+        return max(0, int(output) / 1000.0)
+    except Exception:
+        return None
+
+
 def _get_active_window_windows() -> Optional[Tuple[str, str]]:
     """Get active window on Windows using win32 API"""
     try:
@@ -219,8 +272,8 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
     This is a best-effort implementation that may have limitations.
     """
     try:
+        import json
         import subprocess
-        import psutil
         
         # Try using swaymsg for Sway compositor
         try:
@@ -229,7 +282,6 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
                 stderr=subprocess.DEVNULL
             ).decode('utf-8')
             
-            import json
             tree = json.loads(output)
             
             # Find focused window
@@ -262,7 +314,6 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
                 stderr=subprocess.DEVNULL
             ).decode('utf-8')
             
-            import json
             window = json.loads(output)
             
             app_name = window.get('class', 'Unknown')
@@ -343,40 +394,49 @@ def check_platform_dependencies() -> Tuple[bool, str]:
         except ImportError:
             return (False, "Missing dependency: psutil\nInstall: pip install psutil")
         
-        # Check for xdotool (X11)
-        try:
-            subprocess.run(['xdotool', '--version'], 
-                         stdout=subprocess.DEVNULL, 
-                         stderr=subprocess.DEVNULL,
-                         check=True)
-            has_xdotool = True
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            has_xdotool = False
-        
-        # Check for xprop (X11)
-        try:
-            subprocess.run(['xprop', '-version'], 
-                         stdout=subprocess.DEVNULL, 
-                         stderr=subprocess.DEVNULL,
-                         check=True)
-            has_xprop = True
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            has_xprop = False
-        
+        has_xdotool = _command_available(["xdotool", "--version"])
+        has_xprop = _command_available(["xprop", "-version"])
+        has_swaymsg = _command_available(["swaymsg", "-t", "get_version"])
+        has_hyprctl = _command_available(["hyprctl", "version"])
+        has_xprintidle = _command_available(["xprintidle"])
+
         if has_xdotool and has_xprop:
-            return (True, "All Linux dependencies available (X11)")
-        else:
-            missing = []
-            if not has_xdotool:
-                missing.append("xdotool")
-            if not has_xprop:
-                missing.append("xprop")
-            
-            return (False, 
-                   f"Missing Linux dependencies: {', '.join(missing)}\n"
-                   f"Install: sudo apt install {' '.join(missing)} (Debian/Ubuntu)\n"
-                   f"     or: sudo dnf install {' '.join(missing)} (Fedora)\n"
-                   f"     or: sudo pacman -S {' '.join(missing)} (Arch)")
+            msg = "Linux active-window tracking available through X11"
+            if not has_xprintidle:
+                msg += "\nOptional: install xprintidle for idle detection on X11"
+            return (True, msg)
+
+        if has_swaymsg or has_hyprctl:
+            compositor = "Sway" if has_swaymsg else "Hyprland"
+            return (
+                True,
+                f"Linux active-window tracking available through {compositor} Wayland tools\n"
+                "Idle detection may be limited on Wayland",
+            )
+
+        return (
+            False,
+            "Missing Linux active-window tools.\n"
+            "For X11 install: xdotool xprop xprintidle\n"
+            "For Wayland use Sway (swaymsg) or Hyprland (hyprctl).",
+        )
     
     else:
         return (False, f"Platform '{platform_name}' is not yet supported")
+
+
+def _command_available(command: list) -> bool:
+    """Return True when a command exists and exits successfully."""
+    import subprocess
+
+    try:
+        subprocess.run(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=2,
+        )
+        return True
+    except Exception:
+        return False

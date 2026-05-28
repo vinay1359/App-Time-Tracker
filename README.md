@@ -1,8 +1,8 @@
 # Trackly
 
-**Professional Time Tracking for Developers**
+**Local-first app time tracking from the terminal**
 
-A clean, private, and professional command-line tool for tracking your application usage on Windows and Linux. Built for developers who value privacy, simplicity, and complete control over their data.
+Trackly is a small command-line app that tracks how long you spend in desktop applications. It runs locally on Windows and Linux, stores data on your machine, and defaults to app-only tracking so private window titles are not saved.
 
 For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed installation instructions.
 
@@ -13,9 +13,14 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 - **Background Tracking** - Continues running even after CLI window closes
 - **System Tray (Windows & Linux)** - After `trackly start`, a tray icon shows session uptime (tooltip on hover) and can open **today's summary** or **status** in a new CMD or terminal window
 - **Privacy First** - All data stays on your machine with zero telemetry
-- **Clean Command-Line Interface** - Professional interface with minimal noise
+- **App-Only Tracking by Default** - Stores application names without private window titles
+- **Idle Detection** - Excludes inactive time after a configurable threshold
+- **Clean Command-Line Interface** - Short commands, readable tables, and focused help
 - **Persistent History** - Track your activity across all sessions
-- **Efficient Performance** - Low resource usage with high accuracy
+- **Manual Corrections** - Add or subtract time when automatic tracking needs adjustment
+- **JSON and CSV Export** - Move your data into spreadsheets or other tools
+- **Readable Terminal UX** - Short commands, focused help, and no account setup
+- **Efficient Performance** - Low resource usage with periodic local saves
 - **Safe Operations** - Clear warnings and easy stop mechanisms
 - **Cross-Platform** - Works on both Windows and Linux systems
 
@@ -25,10 +30,10 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 
 ### Prerequisites
 
-- Python 3.8 or higher
+- Python 3.10 or higher
 - Windows or Linux operating system
 - pip (Python package manager)
-- **Linux only**: xdotool and xprop for X11 window tracking
+- **Linux only**: xdotool and xprop for X11 window tracking; xprintidle is optional for idle detection
 
 ### Installation
 
@@ -90,6 +95,7 @@ trackly --version
 | `trackly stop` | Stop tracking completely |
 | `trackly status` | Check if tracking is active |
 | `trackly help` | Show all available commands |
+| `trackly help COMMAND` | Explain one command with examples |
 
 ### History and Reports
 
@@ -105,8 +111,21 @@ trackly --version
 | Command | Description |
 |---------|-------------|
 | `trackly export` | Export all data to JSON |
+| `trackly export --csv` | Export all data to CSV |
+| `trackly import-csv FILE` | Import CSV data |
+| `trackly privacy` | Show or change title tracking mode |
+| `trackly idle` | Show or change idle detection |
+| `trackly adjust APP TIME` | Manually correct tracked time |
 | `trackly clear` | Clear all history (requires confirmation) |
 | `trackly sysinfo` | Show system and platform information |
+
+Every command supports focused help:
+
+```bash
+trackly help start
+trackly help export
+trackly privacy --help
+```
 
 ---
 
@@ -138,9 +157,9 @@ trackly stop
 
 - Runs as a detached Python process
 - Monitors the active window every 2 seconds
-- Automatically saves data every 30 seconds
+- Automatically saves data every 10 seconds
 - Low CPU usage (approximately 0.1%)
-- **Tray icon** (when `pystray` and `Pillow` are installed): look in the **notification area** (near the clock). Hover to see session time and today’s total; **right-click** the icon for a menu, or **double-click** the default item to open today’s summary in a new CMD (Windows) or terminal (Linux). On Linux, GTK/AppIndicator packages may be required (see [LINUX_GUIDE.md](LINUX_GUIDE.md)).
+- **Tray icon** (when `pystray` and `Pillow` are installed): look in the **notification area** (near the clock). Hover to see session time and today's total; **right-click** the icon for a menu, or **double-click** the default item to open today's summary in a new CMD (Windows) or terminal (Linux). On Linux, GTK/AppIndicator packages may be required (see [LINUX_GUIDE.md](LINUX_GUIDE.md)).
 - Data stored locally at:
   - **Windows**: `%LOCALAPPDATA%\Trackly\data\`
   - **Linux**: `~/.local/share/trackly/data/`
@@ -189,6 +208,35 @@ trackly export
 
 # Export to custom filename
 trackly export my_data.json
+
+# Export CSV for spreadsheets
+trackly export --csv my_data.csv
+
+# Import a Trackly CSV export
+trackly import-csv my_data.csv
+```
+
+### Privacy and Accuracy Controls
+
+```bash
+# Default: store only application names
+trackly privacy app-only
+
+# Optional: store browser window titles only for browser tab context
+trackly privacy browser-tabs
+
+# Optional: store all active window titles
+trackly privacy titles
+
+# Show idle settings
+trackly idle
+
+# Exclude idle time after 10 minutes
+trackly idle threshold 10m
+
+# Add or subtract manual time
+trackly adjust "Visual Studio Code" 30m
+trackly adjust "Google Chrome" -15m 2026-05-28
 ```
 
 ---
@@ -197,24 +245,24 @@ trackly export my_data.json
 
 ```
 App-Time-Tracker/
-├── backend/
-│   ├── __init__.py
-│   ├── tracker.py           # Core tracking engine
-│   ├── storage.py           # Data persistence layer
-│   ├── process_manager.py   # Background process management
-│   └── platform_utils.py    # Cross-platform utilities
-├── cli/
-│   ├── __init__.py
-│   ├── commands.py          # Command implementation
-│   ├── formatters.py        # Output formatting utilities
-│   └── banner.py            # Version and branding
-├── trackly.py               # Main CLI entry point
-├── trackly_daemon.py        # Background daemon process
-├── backend/tray_icon.py     # Optional system tray (pystray)
-├── setup.py                 # Package configuration
-├── requirements.txt         # Python dependencies
-├── README.md               # This file
-└── LINUX_GUIDE.md          # Linux-specific instructions
+|-- backend/
+|   |-- __init__.py
+|   |-- tracker.py           # Core tracking engine
+|   |-- storage.py           # Data persistence layer
+|   |-- process_manager.py   # Background process management
+|   `-- platform_utils.py    # Cross-platform utilities
+|-- cli/
+|   |-- __init__.py
+|   |-- commands.py          # Command implementation
+|   |-- formatters.py        # Output formatting utilities
+|   `-- banner.py            # Version and branding
+|-- trackly.py               # Main CLI entry point
+|-- trackly_daemon.py        # Background daemon process
+|-- backend/tray_icon.py     # Optional system tray (pystray)
+|-- setup.py                 # Package configuration
+|-- requirements.txt         # Python dependencies
+|-- README.md                # This file
+`-- LINUX_GUIDE.md           # Linux-specific instructions
 ```
 
 ---
@@ -225,7 +273,8 @@ App-Time-Tracker/
 
 - Application names (e.g., "Chrome", "VS Code")
 - Time spent in each application
-- Window titles (for context)
+- Application names by default
+- Window titles only when the user enables `browser-tabs` or `titles` privacy mode
 - Session start and stop times
 
 ### What We DON'T Track
@@ -245,7 +294,6 @@ App-Time-Tracker/
 - **Access**: Only you have access on your local machine
 - **Deletion**: You can delete the entire folder at any time
 
----
 
 ## Development
 
@@ -357,12 +405,17 @@ Contributions are welcome! Here's how you can help:
 
 ## Roadmap
 
-**Current Version: 1.1.0**
+**Current Version: 1.2.0**
 
 **Completed Features:**
 - Cross-platform support (Windows and Linux)
 - Background tracking with daemon process
 - System tray icon with session time and quick-open summary in CMD/terminal
+- App-only tracking mode by default
+- Optional browser-title tracking
+- Idle detection with configurable threshold
+- Manual time corrections
+- CSV import/export
 - Local data storage with JSON format
 - CLI commands for all basic operations
 - Security hardening and input validation
@@ -381,7 +434,7 @@ Verify:
 
 ```bash
 trackly version
-# Should show 1.1.0
+# Should show 1.2.0
 
 trackly start
 # Close the terminal; confirm the tray icon appears and the menu opens today's summary.
@@ -390,13 +443,17 @@ trackly stop
 ```
 
 **Future Enhancements:**
+- Redaction rules for private titles, domains, document names, or keywords
 - Category tagging for applications
 - Productivity scoring and insights
 - Weekly and monthly reports
 - Custom time goals and alerts
-- Optional browser tab tracking
+- Autostart setup during installation
+- Optional encrypted local storage
+- Packaged Windows installer with uninstall support
+- Automated tests and dependency security checks in CI
 - macOS support
-- Web dashboard for visualization
+- Local web dashboard for visualization
 
 ---
 
@@ -406,7 +463,7 @@ For issues, questions, or feature requests, please use the GitHub Issues page.
 
 ---
 
-**Trackly** - Professional Time Tracking for Developers
+**Trackly** - Private app time tracking for Windows and Linux
 
 Made for developers who value their privacy and want complete control over their data.
 

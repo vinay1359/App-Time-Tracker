@@ -1,21 +1,21 @@
 # Trackly - Linux Installation Guide
 
-**Professional Time Tracking for Developers on Linux**
+**Private app time tracking for Linux**
 
 This guide will help you install and run Trackly on Linux systems. Trackly supports both X11 and Wayland display servers.
 
 ---
 
-## 📋 System Requirements
+## System Requirements
 
 - **Operating System**: Linux (any modern distribution)
-- **Python**: 3.8 or higher
+- **Python**: 3.10 or higher
 - **Display Server**: X11 (recommended) or Wayland
 - **Desktop Environment**: Any (GNOME, KDE, XFCE, i3, Sway, etc.)
 
 ---
 
-## 🔧 Prerequisites
+## Prerequisites
 
 ### 1. Check Python Version
 
@@ -23,7 +23,7 @@ This guide will help you install and run Trackly on Linux systems. Trackly suppo
 python3 --version
 ```
 
-You should see Python 3.8 or higher. If not, install it:
+You should see Python 3.10 or higher. If not, install it:
 
 ```bash
 # Debian/Ubuntu
@@ -39,19 +39,19 @@ sudo pacman -S python python-pip
 
 ### 2. Install System Dependencies
 
-Trackly needs system tools to track active windows. The requirements differ based on your display server.
+Trackly needs system tools to track active windows. The requirements differ based on your display server. Idle detection on X11 uses `xprintidle` when available.
 
 #### For X11 (Most Common)
 
 ```bash
 # Debian/Ubuntu
-sudo apt install xdotool x11-utils
+sudo apt install xdotool x11-utils xprintidle
 
 # Fedora
-sudo dnf install xdotool xorg-x11-utils
+sudo dnf install xdotool xorg-x11-utils xprintidle
 
 # Arch Linux
-sudo pacman -S xdotool xorg-xprop
+sudo pacman -S xdotool xorg-xprop xprintidle
 ```
 
 #### System tray icon (optional)
@@ -59,7 +59,7 @@ sudo pacman -S xdotool xorg-xprop
 The daemon uses **pystray** for the notification-area icon. On many distributions you need GTK / AppIndicator libraries (names vary by distro):
 
 ```bash
-# Debian/Ubuntu (examples — install one set that matches your desktop)
+# Debian/Ubuntu (examples; install one set that matches your desktop)
 sudo apt install gir1.2-appindicator3-0.1 gir1.2-gtk-3.0
 # or
 sudo apt install libappindicator3-1
@@ -104,7 +104,7 @@ which hyprctl
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### Step 1: Clone or Download the Repository
 
@@ -157,7 +157,7 @@ You should see the Trackly version information.
 
 ---
 
-## 📖 Usage
+## Usage
 
 ### Basic Commands
 
@@ -183,14 +183,14 @@ trackly help
 ```bash
 # 1. Start tracking
 trackly start
-# Output: ✓ Tracking started in background
+# Output: OK Tracking started in background
 
 # 2. Work on your tasks...
 # Trackly runs silently in the background
 
 # 3. Check what's being tracked
 trackly status
-# Output: ✓ Tracking active (running for 1h 23m)
+# Output: TRACKING ACTIVE (running for 1h 23m)
 #         Current app: Firefox (15m 42s)
 
 # 4. View today's summary
@@ -199,13 +199,13 @@ trackly today
 
 # 5. Stop tracking when done
 trackly stop
-# Output: ✓ Tracking stopped
+# Output: OK Tracking stopped
 #         Total session: 3h 45m
 ```
 
 ---
 
-## 📊 Data Storage
+## Data Storage
 
 ### Location
 
@@ -245,7 +245,7 @@ cat $(date +%Y-%m-%d).json | python3 -m json.tool
 
 ---
 
-## 🔧 Troubleshooting
+## Troubleshooting
 
 ### Issue: "Command not found: trackly"
 
@@ -349,20 +349,20 @@ ps aux | grep python
 
 ---
 
-## 🔒 Privacy & Security
+## Privacy & Security
 
 ### What Trackly Tracks
-- ✅ Application names (e.g., "Firefox", "VSCode")
-- ✅ Time spent in each application
-- ✅ Session start/stop times
+- Tracks application names (e.g., "Firefox", "VSCode")
+- Tracks time spent in each application
+- Tracks session start/stop times
 
 ### What Trackly Does NOT Track
-- ❌ Keystrokes or mouse movements
-- ❌ Screen content or screenshots
-- ❌ Window content or URLs
-- ❌ Network activity
-- ❌ File access
-- ❌ Any data sent to external servers
+- Does not track keystrokes or mouse movements
+- Does not capture screen content or screenshots
+- Does not store window titles unless explicitly configured
+- Does not track network activity
+- Does not track file access
+- Does not send data to external servers
 
 ### Data Privacy
 - **100% Local**: All data stays on your machine
@@ -372,7 +372,7 @@ ps aux | grep python
 
 ---
 
-## 🎯 Advanced Usage
+## Advanced Usage
 
 ### Running on Startup
 
@@ -427,22 +427,6 @@ NoDisplay=false
 X-GNOME-Autostart-enabled=true
 ```
 
-### Creating an Alias
-
-Add to your `~/.bashrc` or `~/.zshrc`:
-```bash
-# Trackly aliases
-alias tstart='trackly start'
-alias tstop='trackly stop'
-alias tstatus='trackly status'
-alias ttoday='trackly today'
-```
-
-Reload your shell:
-```bash
-source ~/.bashrc  # or ~/.zshrc
-```
-
 ### Viewing Logs
 
 ```bash
@@ -458,19 +442,19 @@ watch -n 2 trackly status
 
 ---
 
-## 🆚 X11 vs Wayland
+## X11 vs Wayland
 
 ### X11 (Recommended)
-- ✅ Full window tracking support
-- ✅ Works with all desktop environments
-- ✅ More reliable
-- ✅ Better tested
+- Full window tracking support
+- Works with all desktop environments
+- More reliable
+- Better tested
 
 ### Wayland
-- ⚠️ Limited support due to security restrictions
-- ✅ Works with Sway compositor
-- ✅ Works with Hyprland compositor
-- ⚠️ May not work with GNOME/KDE on Wayland
+- Limited support due to security restrictions
+- Works with Sway compositor
+- Works with Hyprland compositor
+- May not work with GNOME/KDE on Wayland
 
 **How to check your display server:**
 ```bash
@@ -480,7 +464,7 @@ echo $XDG_SESSION_TYPE
 
 ---
 
-## 🐛 Reporting Issues
+## Reporting Issues
 
 If you encounter problems:
 
@@ -508,7 +492,7 @@ If you encounter problems:
 
 ---
 
-## 📚 Additional Resources
+## Additional Resources
 
 ### Configuration Files
 - Data: `~/.local/share/trackly/data/`
@@ -545,17 +529,17 @@ rm -rf trackly/
 
 ---
 
-## 🎓 Tips for Linux Users
+## Tips for Linux Users
 
 1. **Use a terminal multiplexer** (tmux/screen) to keep sessions alive
-2. **Set up aliases** for quick access
+2. **Use `trackly help COMMAND`** when you need a reminder
 3. **Monitor with systemd** for automatic restarts
 4. **Backup regularly** using cron jobs
 5. **Check logs** if something seems off
 
 ---
 
-## ✅ Quick Reference
+## Quick Reference
 
 ```bash
 # Installation
@@ -584,7 +568,7 @@ trackly --version      # Check version
 
 ---
 
-**Trackly** - Professional Time Tracking for Developers
+**Trackly** - Private app time tracking for Windows and Linux
 
 Made with care for Linux developers who value privacy and simplicity.
 

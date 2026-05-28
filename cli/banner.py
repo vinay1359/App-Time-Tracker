@@ -5,12 +5,9 @@ Banner and Branding for Trackly
 import sys
 import platform
 from rich.console import Console
-from rich.panel import Panel
-from rich.text import Text
-
 VERSION = "1.2.0"
 APP_NAME = "Trackly"
-TAGLINE = "Professional Time Tracking for Developers"
+TAGLINE = "Private app time tracking for Windows and Linux"
 
 # Configure console with UTF-8 encoding for Windows
 if platform.system() == 'Windows':
@@ -19,24 +16,14 @@ if platform.system() == 'Windows':
     except AttributeError:
         pass
 
-console = Console(force_terminal=True, legacy_windows=False)
+console = Console(legacy_windows=False, highlight=False)
 
 
 def show_banner():
     """Display the Trackly banner"""
-    banner_text = Text()
-    banner_text.append("╔═══════════════════════════════════╗\n", style="cyan bold")
-    banner_text.append("║                                   ║\n", style="cyan bold")
-    banner_text.append("║         ", style="cyan bold")
-    banner_text.append("T R A C K L Y", style="cyan bold")
-    banner_text.append("         ║\n", style="cyan bold")
-    banner_text.append("║                                   ║\n", style="cyan bold")
-    banner_text.append("╚═══════════════════════════════════╝", style="cyan bold")
-    
     console.print()
-    console.print(banner_text)
-    console.print(f"  {TAGLINE}", style="dim italic", justify="center")
-    console.print(f"  Version {VERSION}", style="dim", justify="center")
+    console.print(f"[cyan bold]{APP_NAME}[/cyan bold] [dim]v{VERSION}[/dim]")
+    console.print(f"[dim]{TAGLINE}[/dim]")
     console.print()
 
 
