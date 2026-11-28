@@ -2,16 +2,17 @@
 
 **Private app time tracking for Linux**
 
-This guide will help you install and run Trackly on Linux systems. Trackly supports both X11 and Wayland display servers.
+Trackly supports X11 and has active-window backends for Sway and Hyprland on Wayland.
+GNOME and KDE Wayland sessions are not supported by the current collector.
 
 ---
 
 ## System Requirements
 
 - **Operating System**: Linux (any modern distribution)
-- **Python**: 3.10 or higher
+- **Python**: 3.11 or higher
 - **Display Server**: X11 (recommended) or Wayland
-- **Desktop Environment**: Any (GNOME, KDE, XFCE, i3, Sway, etc.)
+- **Desktop Environment**: X11 desktops, or Sway/Hyprland on Wayland
 
 ---
 
@@ -23,7 +24,7 @@ This guide will help you install and run Trackly on Linux systems. Trackly suppo
 python3 --version
 ```
 
-You should see Python 3.10 or higher. If not, install it:
+You should see Python 3.11 or higher. If not, install a supported Python version:
 
 ```bash
 # Debian/Ubuntu
@@ -110,12 +111,12 @@ which hyprctl
 
 ```bash
 # Clone from GitHub
-git clone https://github.com/yourusername/trackly.git
-cd trackly
+git clone https://github.com/vinay1359/App-Time-Tracker.git
+cd App-Time-Tracker
 
 # Or if you downloaded a zip file
-unzip trackly.zip
-cd trackly
+unzip App-Time-Tracker-main.zip
+cd App-Time-Tracker-main
 ```
 
 ### Step 2: Create Virtual Environment (Recommended)
@@ -191,7 +192,7 @@ trackly start
 # 3. Check what's being tracked
 trackly status
 # Output: TRACKING ACTIVE (running for 1h 23m)
-#         Current app: Firefox (15m 42s)
+#         Today's total and app count
 
 # 4. View today's summary
 trackly today
@@ -200,7 +201,7 @@ trackly today
 # 5. Stop tracking when done
 trackly stop
 # Output: OK Tracking stopped
-#         Total session: 3h 45m
+#         Today's Usage: 3h 45m
 ```
 
 ---
@@ -394,7 +395,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/path/to/your/venv/bin/trackly start
+ExecStart=/path/to/your/venv/bin/python /path/to/App-Time-Tracker/trackly_daemon.py
 ExecStop=/path/to/your/venv/bin/trackly stop
 Restart=on-failure
 
@@ -410,22 +411,19 @@ systemctl --user start trackly.service
 
 **Method 2: Desktop Autostart**
 
-Create an autostart entry:
+Use the built-in command to generate an entry with escaped installation paths:
 ```bash
-mkdir -p ~/.config/autostart/
-nano ~/.config/autostart/trackly.desktop
+trackly autostart on
+trackly autostart
 ```
 
-Add this content:
-```ini
-[Desktop Entry]
-Type=Application
-Name=Trackly
-Exec=/path/to/your/venv/bin/trackly start
-Hidden=false
-NoDisplay=false
-X-GNOME-Autostart-enabled=true
+Disable it with:
+```bash
+trackly autostart off
 ```
+
+Choose one startup method. The systemd example runs the daemon in the foreground
+because `trackly start` detaches and is not a `Type=simple` service process.
 
 ### Viewing Logs
 
@@ -516,7 +514,8 @@ tar -xzf trackly-backup-20260118.tar.gz -C ~/
 trackly stop
 
 # Uninstall package
-pip uninstall trackly
+trackly autostart off
+pip uninstall trackly-cli
 
 # Remove data (optional)
 rm -rf ~/.local/share/trackly/

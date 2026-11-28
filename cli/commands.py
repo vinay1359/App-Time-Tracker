@@ -7,12 +7,12 @@ import sys
 import platform
 import subprocess
 import re
+import math
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Optional
 from rich import box
 from rich.console import Console
-from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm
 
@@ -25,7 +25,7 @@ if platform.system() == 'Windows':
 
 from .formatters import (
     format_duration, create_app_table, create_summary_panel,
-    print_success, print_error, print_warning, print_info
+    print_success, print_error, print_warning, print_info, escape_text as escape
 )
 from .banner import show_banner, VERSION
 from backend.autostart import autostart_status, disable_autostart, enable_autostart
@@ -150,7 +150,7 @@ HELP_TOPICS = {
         "summary": "Show consecutive tracked days.",
         "details": [
             "Counts saved days with more than zero tracked time.",
-            "Shows the current streak ending on the latest tracked day and the best streak.",
+            "The current streak must include today or yesterday. Also shows the best historical streak.",
         ],
         "examples": ["trackly streak"],
     },
@@ -386,25 +386,23 @@ class CommandHandler:
         proc_info = self.process_mgr.get_process_info()
         uptime = proc_info.get("uptime_seconds", 0) if proc_info else 0
         
-        # Load today's data before stopping
-        today_data = self.storage.load_today()
-        total_tracked = sum(today_data.values()) if today_data else 0
-        apps_count = len(today_data) if today_data else 0
-        
         # Stop the daemon process
         success = self.process_mgr.stop_running_process()
         
         if not success:
             print_error("Failed to stop tracking process")
-            return
+
+        today_data = self.storage.load_today()
+        total_tracked = sum(today_data.values()) if today_data else 0
+        apps_count = len(today_data) if today_data else 0
         
         print_success("Tracking stopped")
         
         # Show session summary
-        console.print("[cyan bold]Session Summary:[/cyan bold]\n")
+        console.print("[cyan bold]Tracking Summary:[/cyan bold]\n")
         
         console.print(f"  Session Duration: [green]{format_duration(uptime)}[/green]")
-        console.print(f"  Time Tracked: [green]{format_duration(total_tracked)}[/green]")
+        console.print(f"  Today's Usage: [green]{format_duration(total_tracked)}[/green]")
         console.print(f"  Applications: [yellow]{apps_count}[/yellow]\n")
         
         # Show top apps
@@ -412,7 +410,7 @@ class CommandHandler:
             sorted_apps = sorted(today_data.items(), key=lambda x: x[1], reverse=True)
             console.print("[cyan]Top Applications:[/cyan]")
             for i, (app_name, app_time) in enumerate(sorted_apps[:3], 1):
-                console.print(f"  {i}. {app_name} - {format_duration(app_time)}")
+                console.print(f"  {i}. {escape(app_name)} - {format_duration(app_time)}")
             console.print()
         
         console.print("[dim]Data saved to local storage[/dim]\n")
@@ -459,6 +457,8 @@ class CommandHandler:
             # Show process info
             console.print(f"\n[dim]Process ID: {proc_info['pid']}[/dim]")
             console.print(f"[dim]CPU: {proc_info['cpu_percent']:.1f}% | Memory: {proc_info['memory_mb']:.1f} MB[/dim]\n")
+            if proc_info.get("tracking_error"):
+                console.print(f"[red]Tracking error:[/red] {escape(proc_info['tracking_error'])}")
             
             # Show helpful commands
             console.print("[cyan]Commands:[/cyan]")
@@ -678,22 +678,23 @@ class CommandHandler:
         action = args[0].lower()
         goals = dict(config.daily_goals)
 
-        if action == "set" and len(args) >= 3:
+        if action == "set" and len(args) == 3:
             target = self._normalize_name(args[1])
             try:
                 seconds = int(self._parse_duration(args[2]))
             except ValueError as e:
                 print_error(str(e))
                 return
-            if seconds <= 0:
-                print_error("Goal duration must be greater than zero")
-                return
+            if not target:
+                print_error("Goal target is required")
+            if seconds <= 0 or seconds > 24 * 60 * 60:
+                print_error("Daily goal duration must be greater than zero and at most 24 hours")
             goals[target] = seconds
             self.config_store.update(daily_goals=goals)
             print_success(f"Daily goal set: {target} -> {format_duration(seconds)}")
             return
 
-        if action == "remove" and len(args) >= 2:
+        if action == "remove" and len(args) == 2:
             target = self._normalize_name(args[1])
             if target in goals:
                 goals.pop(target)
@@ -703,7 +704,7 @@ class CommandHandler:
                 print_warning(f"No goal found for {target}")
             return
 
-        if action == "clear":
+        if action == "clear" and len(args) == 1:
             self.config_store.update(daily_goals={})
             print_success("All daily goals cleared")
             return
@@ -718,13 +719,15 @@ class CommandHandler:
         config = self.config_store.load()
         categories = {name: list(apps) for name, apps in config.categories.items()}
 
-        if not args or args[0].lower() == "list":
+        if not args or (args[0].lower() == "list" and len(args) == 1):
             self._print_categories(categories)
             return
 
         action = args[0].lower()
         if action in {"set", "add"} and len(args) >= 3:
             name = self._normalize_name(args[1])
+            if not name:
+                print_error("Category name is required")
             apps = self._clean_app_list(args[2:])
             if not apps:
                 print_error("Provide at least one app name")
@@ -742,7 +745,7 @@ class CommandHandler:
             self._print_categories({name: categories[name]})
             return
 
-        if action == "remove" and len(args) >= 2:
+        if action == "remove" and len(args) == 2:
             name = self._normalize_name(args[1])
             if name in categories:
                 categories.pop(name)
@@ -792,7 +795,7 @@ class CommandHandler:
         console.print(f"  Supported: {status['supported']}")
         console.print(f"  Enabled:   {status['enabled']}")
         if status.get("path"):
-            console.print(f"  File:      {status['path']}")
+            console.print(f"  File:      {escape(str(status['path']))}")
         console.print()
 
     def _show_range_report(self, title: str, start: date, end: date):
@@ -828,24 +831,22 @@ class CommandHandler:
             start = today - timedelta(days=6)
             return start, today, "Last 7 Days"
 
-        if args[0] == "--last" and len(args) >= 2:
+        if args[0] == "--last" and len(args) == 2:
             days = self._parse_day_range(args[1])
             start = today - timedelta(days=days - 1)
             return start, today, f"Last {days} Days"
 
-        if "--from" in args:
-            try:
-                from_value = args[args.index("--from") + 1]
-            except IndexError:
-                raise ValueError("--from requires a date")
-            to_value = today.strftime("%Y-%m-%d")
-            if "--to" in args:
-                try:
-                    to_value = args[args.index("--to") + 1]
-                except IndexError:
-                    raise ValueError("--to requires a date")
+        if args[0] == "--from" and (
+            len(args) == 2 or (len(args) == 4 and args[2] == "--to")
+        ):
+            from_value = args[1]
+            to_value = args[3] if len(args) == 4 else today.isoformat()
+            if not all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) for value in (from_value, to_value)):
+                raise ValueError("Dates must use YYYY-MM-DD format")
             start = datetime.strptime(from_value, "%Y-%m-%d").date()
             end = datetime.strptime(to_value, "%Y-%m-%d").date()
+            if end < start:
+                raise ValueError("The end date must not be before the start date")
             return start, end, "Custom Report"
 
         raise ValueError("Use --last Nd or --from YYYY-MM-DD --to YYYY-MM-DD")
@@ -871,7 +872,7 @@ class CommandHandler:
             console.print("  Example: trackly categories set coding \"Visual Studio Code\" PyCharm\n")
             return
         for name, apps in sorted(categories.items()):
-            console.print(f"  [green]{name}[/green]: {', '.join(apps)}")
+            console.print(f"  [green]{escape(name)}[/green]: {escape(', '.join(apps))}")
         console.print()
 
     def _print_category_totals(self, app_totals: dict[str, float]):
@@ -917,7 +918,7 @@ class CommandHandler:
             pct = min(100, (current / goal_seconds * 100) if goal_seconds > 0 else 0)
             bar = self._progress_bar(current, goal_seconds)
             console.print(
-                f"  {target:<16} {bar} "
+                f"  {escape(target):<16} {bar} "
                 f"{format_duration(current)} / {format_duration(goal_seconds)} ({pct:.0f}%)"
             )
         console.print()
@@ -933,10 +934,10 @@ class CommandHandler:
             return total
         if target in category_totals:
             return category_totals[target]
-        for app, seconds in app_totals.items():
-            if self._app_matches(app, [target]):
-                return seconds
-        return 0.0
+        return sum(
+            seconds for app, seconds in app_totals.items()
+            if self._app_matches(app, [target])
+        )
 
     def _category_totals(
         self,
@@ -986,7 +987,7 @@ class CommandHandler:
             file_path = self.storage.export_all(output_file)
             
             print_success("Data exported successfully")
-            console.print(f"[cyan]File:[/cyan] {file_path}\n")
+            console.print(f"[cyan]File:[/cyan] {escape(file_path)}\n")
             
             # Show file info
             import os
@@ -1006,7 +1007,7 @@ class CommandHandler:
             )
             file_path = self.storage.export_csv(output_file)
             print_success("CSV exported successfully")
-            console.print(f"[cyan]File:[/cyan] {file_path}\n")
+            console.print(f"[cyan]File:[/cyan] {escape(file_path)}\n")
         except Exception as e:
             print_error(f"CSV export failed: {str(e)}")
 
@@ -1017,9 +1018,11 @@ class CommandHandler:
             console.print("[dim]Example: trackly import-csv trackly_export.csv[/dim]\n")
             return
 
+        self._require_stopped()
         try:
             input_file = self._validate_local_filename(input_file, ".csv")
-            result = self.storage.import_csv(input_file, merge=True)
+            with self.process_mgr.history_write_access():
+                result = self.storage.import_csv(input_file, merge=True)
             print_success("CSV imported successfully")
             console.print(
                 f"[cyan]Rows:[/cyan] {result['rows']}  "
@@ -1073,17 +1076,16 @@ class CommandHandler:
             return
 
         action = args[0].lower()
-        if action in {"on", "enable", "enabled"}:
+        if action in {"on", "enable", "enabled"} and len(args) == 1:
             self.config_store.update(idle_detection_enabled=True)
             print_success("Idle detection enabled")
-        elif action in {"off", "disable", "disabled"}:
+        elif action in {"off", "disable", "disabled"} and len(args) == 1:
             self.config_store.update(idle_detection_enabled=False)
             print_success("Idle detection disabled")
-        elif action == "threshold" and len(args) >= 2:
+        elif action == "threshold" and len(args) == 2:
             seconds = self._parse_duration(args[1])
-            if seconds < 30:
-                print_error("Idle threshold must be at least 30 seconds")
-                return
+            if seconds < 30 or seconds > 24 * 60 * 60:
+                print_error("Idle threshold must be between 30 seconds and 24 hours")
             self.config_store.update(idle_threshold_seconds=int(seconds))
             print_success(f"Idle threshold set to {format_duration(seconds)}")
         else:
@@ -1096,6 +1098,7 @@ class CommandHandler:
 
     def adjust(self, args: list[str]):
         """Manually correct tracked time"""
+        self._require_stopped()
         if len(args) < 2:
             print_error("Application name and duration are required")
             console.print("[dim]Example: trackly adjust \"Visual Studio Code\" 30m[/dim]")
@@ -1111,7 +1114,8 @@ class CommandHandler:
 
         date = args[2] if len(args) >= 3 else datetime.now().strftime("%Y-%m-%d")
         try:
-            updated = self.storage.apply_correction(date, app_name, seconds)
+            with self.process_mgr.history_write_access():
+                updated = self.storage.apply_correction(date, app_name, seconds)
             print_success("Manual correction applied")
             total = updated.get("total_time", 0)
             console.print(f"[cyan]Date:[/cyan] {date}")
@@ -1121,6 +1125,7 @@ class CommandHandler:
     
     def clear(self):
         """Clear all tracking data"""
+        self._require_stopped()
         console.print()
         console.print("[yellow bold]Warning[/yellow bold]")
         console.print("This will permanently delete ALL tracking data.\n")
@@ -1142,12 +1147,20 @@ class CommandHandler:
             return
         
         # Clear data
-        success = self.storage.clear_all_data()
+        try:
+            with self.process_mgr.history_write_access():
+                success = self.storage.clear_all_data()
+        except RuntimeError as exc:
+            print_error(str(exc))
         
         if success:
             print_success("All tracking data has been deleted")
         else:
             print_error("Failed to clear data")
+
+    def _require_stopped(self):
+        if self.process_mgr.is_running():
+            print_error("Stop tracking before importing, correcting, or deleting history")
     
     def help(self, command: Optional[str] = None):
         """Show help information"""
@@ -1272,6 +1285,8 @@ class CommandHandler:
             else:
                 total += amount
 
+        if not math.isfinite(total):
+            raise ValueError("Duration must be finite")
         return sign * total
 
     @staticmethod

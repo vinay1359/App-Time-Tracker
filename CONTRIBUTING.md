@@ -66,7 +66,10 @@ Feature requests are welcome! Please include:
    pip install -r requirements.txt
 
    # Install in development mode
-   pip install -e .
+   pip install -e ".[dev]"
+   python -m pytest
+   python -m ruff check . --select E9,F63,F7,F82
+   python -m compileall -q trackly.py trackly_daemon.py backend cli
    
    # Test the functionality
    trackly help
@@ -188,7 +191,7 @@ App-Time-Tracker/
 When adding new features:
 
 1. Test on both Windows and Linux if possible
-2. Test with Python 3.10, 3.11, 3.12, and 3.13
+2. Test with Python 3.11, 3.12, and 3.13
 3. Test edge cases and error conditions
 4. Verify background process behavior
 5. Check data integrity after operations

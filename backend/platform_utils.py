@@ -87,13 +87,16 @@ def _get_idle_seconds_windows() -> Optional[float]:
 
         last_input = LASTINPUTINFO()
         last_input.cbSize = ctypes.sizeof(LASTINPUTINFO)
-        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last_input)):
+        get_last_input = ctypes.windll.user32.GetLastInputInfo
+        get_last_input.argtypes = [ctypes.POINTER(LASTINPUTINFO)]
+        get_last_input.restype = wintypes.BOOL
+        get_tick_count = ctypes.windll.kernel32.GetTickCount
+        get_tick_count.argtypes = []
+        get_tick_count.restype = wintypes.DWORD
+        if not get_last_input(ctypes.byref(last_input)):
             return None
-        if hasattr(ctypes.windll.kernel32, "GetTickCount64"):
-            tick_count = ctypes.windll.kernel32.GetTickCount64()
-        else:
-            tick_count = ctypes.windll.kernel32.GetTickCount()
-        return max(0, (tick_count - last_input.dwTime) / 1000.0)
+        # LASTINPUTINFO is a DWORD, so elapsed time wraps every 2**32 milliseconds.
+        return ((get_tick_count() - last_input.dwTime) & 0xFFFFFFFF) / 1000.0
     except Exception:
         return None
 

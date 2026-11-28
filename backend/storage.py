@@ -8,10 +8,13 @@ Stores data locally in JSON format.
 import csv
 import json
 import math
+import re
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 from collections import defaultdict
+
+from backend.file_utils import atomic_write, atomic_write_json
 
 
 class DataStorage:
@@ -60,40 +63,22 @@ class DataStorage:
         Returns:
             True if saved successfully
         """
-        try:
-            today = datetime.now().strftime("%Y-%m-%d")
-            file_path = self.data_dir / f"{today}.json"
-            save_data = self._build_day_payload(today, data)
-            
-            # Write to file
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(save_data, f, indent=2, ensure_ascii=False, allow_nan=False)
-            
-            return True
-        
-        except Exception as e:
-            print(f"Error saving data: {e}")
-            return False
+        return self.save_date(datetime.now().strftime("%Y-%m-%d"), data)
 
     def save_date(self, date: str, data: Dict[str, float]) -> bool:
         """
         Save tracking data for a specific date.
         """
         try:
-            import re
-
-            if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
-                return False
-            datetime.strptime(date, "%Y-%m-%d")
+            self._validate_date(date)
 
             file_path = self.data_dir / f"{date}.json"
             save_data = self._build_day_payload(date, data)
 
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(save_data, f, indent=2, ensure_ascii=False, allow_nan=False)
+            atomic_write_json(file_path, save_data)
 
             return True
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             print(f"Error saving date {date}: {e}")
             return False
     
@@ -104,25 +89,8 @@ class DataStorage:
         Returns:
             Dictionary mapping app names to seconds spent
         """
-        try:
-            today = datetime.now().strftime("%Y-%m-%d")
-            file_path = self.data_dir / f"{today}.json"
-            
-            if not file_path.exists():
-                return {}
-            
-            with open(file_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            
-            # Extract app times
-            return {
-                app: info["time"]
-                for app, info in data.get("apps", {}).items()
-            }
-        
-        except Exception as e:
-            print(f"Error loading today's data: {e}")
-            return {}
+        today = datetime.now().strftime("%Y-%m-%d")
+        return self._app_times_from_day(self.load_date(today))
     
     def load_date(self, date: str) -> Optional[Dict]:
         """
@@ -134,31 +102,20 @@ class DataStorage:
         Returns:
             Full data structure for that date, or None if not found
         """
+        self._validate_date(date)
+        file_path = self.data_dir / f"{date}.json"
         try:
-            # Sanitize date to prevent path traversal
-            import re
-            if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
-                print(f"Invalid date format: {date}")
-                return None
-            
-            # Use Path to prevent traversal
-            file_path = self.data_dir / f"{date}.json"
-
-            if not file_path.exists():
-                return None
-            
-            # Check file size to prevent loading malicious large files.
             file_size = file_path.stat().st_size
             if file_size > self.MAX_DATA_FILE_BYTES:
-                print(f"Warning: File {date}.json is too large ({file_size} bytes), skipping")
-                return None
+                raise ValueError(f"Tracking data {file_path} is too large ({file_size} bytes)")
             
             with open(file_path, 'r', encoding='utf-8') as f:
                 return self._normalize_day_payload(date, json.load(f))
         
-        except Exception as e:
-            print(f"Error loading date {date}: {e}")
+        except FileNotFoundError:
             return None
+        except ValueError as e:
+            raise ValueError(f"Invalid tracking data in {file_path}: {e}") from e
     
     def get_all_dates(self) -> List[str]:
         """
@@ -167,26 +124,15 @@ class DataStorage:
         Returns:
             Sorted list of date strings (newest first)
         """
-        try:
-            dates = []
-            
-            for file_path in self.data_dir.glob("*.json"):
-                # Extract date from filename
-                date_str = file_path.stem
-                
-                # Validate format
-                try:
-                    datetime.strptime(date_str, "%Y-%m-%d")
-                    dates.append(date_str)
-                except ValueError:
-                    continue
-            
-            # Sort newest first
-            return sorted(dates, reverse=True)
-        
-        except Exception as e:
-            print(f"Error getting dates: {e}")
-            return []
+        dates = []
+        for file_path in self.data_dir.glob("*.json"):
+            date_str = file_path.stem
+            try:
+                self._validate_date(date_str)
+            except ValueError:
+                continue
+            dates.append(date_str)
+        return sorted(dates, reverse=True)
     
     def get_date_range(self, days: int = 7) -> List[Dict]:
         """
@@ -198,43 +144,28 @@ class DataStorage:
         Returns:
             List of data dictionaries for each day
         """
-        try:
-            result = []
-            
-            for i in range(days):
-                date = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
-                data = self.load_date(date)
-                
-                if data:
-                    result.append(data)
-            
-            return result
-        
-        except Exception as e:
-            print(f"Error getting date range: {e}")
-            return []
+        result = []
+        for i in range(days):
+            date = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
+            data = self.load_date(date)
+            if data:
+                result.append(data)
+        return result
 
     def load_between(self, start_date: str, end_date: str) -> List[Dict]:
         """
         Load data between two dates, inclusive.
         """
-        try:
-            start = datetime.strptime(start_date, "%Y-%m-%d")
-            end = datetime.strptime(end_date, "%Y-%m-%d")
-            if end < start:
-                start, end = end, start
-
-            result = []
-            current = start
-            while current <= end:
-                data = self.load_date(current.strftime("%Y-%m-%d"))
-                if data:
+        self._validate_date(start_date)
+        self._validate_date(end_date)
+        start, end = sorted((start_date, end_date))
+        result = []
+        for day in reversed(self.get_all_dates()):
+            if start <= day <= end:
+                data = self.load_date(day)
+                if data is not None:
                     result.append(data)
-                current += timedelta(days=1)
-            return result
-        except Exception as e:
-            print(f"Error loading date range: {e}")
-            return []
+        return result
 
     def get_range_summary(self, start_date: str, end_date: str) -> Dict:
         """
@@ -284,7 +215,8 @@ class DataStorage:
         latest = max(tracked)
 
         current = 0
-        cursor = latest
+        today = datetime.now().date()
+        cursor = today if today in tracked else today - timedelta(days=1)
         while cursor in tracked:
             current += 1
             cursor -= timedelta(days=1)
@@ -316,34 +248,16 @@ class DataStorage:
         Returns:
             Dictionary mapping app names to total seconds
         """
-        try:
-            app_totals = defaultdict(float)
-            
-            if days:
-                # Get specific date range
-                date_data = self.get_date_range(days)
-            else:
-                # Get all dates
-                all_dates = self.get_all_dates()
-                date_data = []
-                for date in all_dates:
-                    day = self.load_date(date)
-                    if day:
-                        date_data.append(day)
-            
-            # Aggregate app times
-            for day_data in date_data:
-                if not day_data or "apps" not in day_data:
-                    continue
-                
+        app_totals = defaultdict(float)
+        if days:
+            date_data = self.get_date_range(days)
+        else:
+            date_data = [self.load_date(date) for date in self.get_all_dates()]
+        for day_data in date_data:
+            if day_data:
                 for app, info in day_data["apps"].items():
                     app_totals[app] += info["time"]
-            
-            return dict(app_totals)
-        
-        except Exception as e:
-            print(f"Error getting app summary: {e}")
-            return {}
+        return dict(app_totals)
     
     def export_all(self, output_file: Optional[str] = None) -> str:
         """
@@ -360,6 +274,7 @@ class DataStorage:
             if not output_file:
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 output_file = f"trackly_export_{timestamp}.json"
+            output_path = self._export_path(output_file)
             
             # Collect all data
             all_dates = self.get_all_dates()
@@ -378,15 +293,12 @@ class DataStorage:
                 if day_data:
                     export_data["days"].append(day_data)
             
-            # Write export file
-            output_path = Path(output_file)
-            with open(output_path, 'w', encoding='utf-8') as f:
-                json.dump(export_data, f, indent=2, ensure_ascii=False, allow_nan=False)
+            atomic_write_json(output_path, export_data)
             
             return str(output_path.absolute())
         
-        except Exception as e:
-            raise RuntimeError(f"Export failed: {e}")
+        except (OSError, TypeError, ValueError) as e:
+            raise RuntimeError(f"Export failed: {e}") from e
 
     def export_csv(self, output_file: Optional[str] = None) -> str:
         """
@@ -397,10 +309,11 @@ class DataStorage:
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 output_file = f"trackly_export_{timestamp}.csv"
 
-            output_path = Path(output_file)
+            output_path = self._export_path(output_file)
             all_dates = self.get_all_dates()
+            days = [self.load_date(date) for date in all_dates]
 
-            with open(output_path, "w", encoding="utf-8", newline="") as f:
+            with atomic_write(output_path, newline="") as f:
                 writer = csv.DictWriter(
                     f,
                     fieldnames=[
@@ -413,8 +326,7 @@ class DataStorage:
                     ],
                 )
                 writer.writeheader()
-                for date in all_dates:
-                    day_data = self.load_date(date)
+                for date, day_data in zip(all_dates, days):
                     if not day_data:
                         continue
                     for app, info in day_data.get("apps", {}).items():
@@ -422,17 +334,17 @@ class DataStorage:
                         writer.writerow(
                             {
                                 "date": date,
-                                "app": app,
+                                "app": self._csv_text(app),
                                 "seconds": round(seconds, 3),
                                 "hours": round(seconds / 3600, 4),
                                 "percentage": round(float(info.get("percentage", 0)), 2),
-                                "last_updated": day_data.get("last_updated", ""),
+                                "last_updated": self._csv_text(day_data.get("last_updated", "")),
                             }
                         )
 
             return str(output_path.absolute())
-        except Exception as e:
-            raise RuntimeError(f"CSV export failed: {e}")
+        except (OSError, TypeError, ValueError) as e:
+            raise RuntimeError(f"CSV export failed: {e}") from e
 
     def import_csv(self, input_file: str, merge: bool = True) -> Dict[str, int]:
         """
@@ -460,10 +372,15 @@ class DataStorage:
 
             for row in reader:
                 date = (row.get("date") or "").strip()
-                app = " ".join((row.get("app") or "").split()).strip()
-                if not date or not app:
+                app_text = row.get("app") or ""
+                if app_text.startswith("'") and self._csv_text(app_text[1:]) == app_text:
+                    app_text = app_text[1:]
+                app = self._clean_app_name(app_text)
+                if not any(row.values()):
                     continue
-                datetime.strptime(date, "%Y-%m-%d")
+                self._validate_date(date)
+                if not app:
+                    raise ValueError("CSV rows must include an application name")
                 seconds = self._clean_seconds(row.get("seconds") or 0)
                 if seconds <= 0:
                     continue
@@ -481,7 +398,8 @@ class DataStorage:
                 touched_dates.add(date)
 
         for date, data in pending.items():
-            self.save_date(date, data)
+            if not self.save_date(date, data):
+                raise RuntimeError(f"Could not save imported data for {date}")
 
         return {"rows": imported_rows, "dates": len(touched_dates)}
 
@@ -489,13 +407,9 @@ class DataStorage:
         """
         Add or subtract tracked time for an app on a date.
         """
-        import re
+        self._validate_date(date)
 
-        if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
-            raise ValueError("Date must use YYYY-MM-DD format")
-        datetime.strptime(date, "%Y-%m-%d")
-
-        app = " ".join((app_name or "").split()).strip()
+        app = self._clean_app_name(app_name)
         if not app:
             raise ValueError("Application name is required")
 
@@ -553,30 +467,53 @@ class DataStorage:
         }
 
     @classmethod
-    def _normalize_day_payload(cls, fallback_date: str, raw: Dict) -> Optional[Dict]:
-        if not isinstance(raw, dict):
-            return None
+    def _normalize_day_payload(cls, fallback_date: str, raw: Dict) -> Dict:
+        if not isinstance(raw, dict) or not isinstance(raw.get("apps"), dict):
+            raise ValueError("Expected a JSON object containing an apps object")
 
-        date_value = raw.get("date") if isinstance(raw.get("date"), str) else fallback_date
-        try:
-            datetime.strptime(date_value, "%Y-%m-%d")
-        except ValueError:
-            date_value = fallback_date
-
-        raw_apps = raw.get("apps", {})
+        raw_apps = raw["apps"]
         app_times: Dict[str, float] = {}
-        if isinstance(raw_apps, dict):
-            for app, info in raw_apps.items():
-                seconds = info.get("time", 0) if isinstance(info, dict) else info
-                clean_app = cls._clean_app_name(app)
-                clean_seconds = cls._clean_seconds(seconds)
-                if clean_app and clean_seconds > 0:
-                    app_times[clean_app] = clean_seconds
+        for app, info in raw_apps.items():
+            app_times[app] = info.get("time", 0) if isinstance(info, dict) else info
 
         last_updated = raw.get("last_updated")
         if not isinstance(last_updated, str):
             last_updated = None
-        return cls._build_day_payload(date_value, app_times, last_updated=last_updated)
+        return cls._build_day_payload(fallback_date, app_times, last_updated=last_updated)
+
+    @staticmethod
+    def _validate_date(date: str) -> None:
+        if not isinstance(date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+            raise ValueError("Date must use YYYY-MM-DD format")
+        datetime.strptime(date, "%Y-%m-%d")
+
+    def _export_path(self, output_file: str) -> Path:
+        output = Path(output_file).resolve()
+        data_dir = self.data_dir.resolve()
+        state_dir = data_dir.parent
+        managed_names = {
+            "config.json", "config.lock", "metadata.json", "process_state.json",
+            "trackly.pid", "tracker.lock", "stop_request.json",
+        }
+        if output.is_relative_to(data_dir) or (
+            output.parent == state_dir
+            and (output.name.lower() in managed_names or output.suffix.lower() in {".lock", ".pid"})
+        ):
+            raise ValueError(f"Export cannot overwrite Trackly-managed files: {output}")
+        if output.exists():
+            managed_paths = list(data_dir.iterdir()) + [state_dir / name for name in managed_names]
+            if any(path.is_file() and output.samefile(path) for path in managed_paths):
+                raise ValueError(f"Export cannot overwrite Trackly-managed files: {output}")
+        return output
+
+    @staticmethod
+    def _csv_text(value: str) -> str:
+        if (
+            value.startswith(("'", "\t", "\r", "\n"))
+            or value.lstrip().startswith(("=", "+", "-", "@"))
+        ):
+            return "'" + value
+        return value
 
     @classmethod
     def _clean_app_times(cls, data: Dict[str, float]) -> Dict[str, float]:
@@ -595,6 +532,7 @@ class DataStorage:
     @classmethod
     def _clean_app_name(cls, value: object) -> str:
         clean = " ".join(str(value or "").split()).strip()
+        clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", clean).strip()
         if len(clean) > cls.MAX_APP_NAME_LENGTH:
             clean = clean[: cls.MAX_APP_NAME_LENGTH].rstrip()
         return clean

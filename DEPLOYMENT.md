@@ -3,7 +3,7 @@
 This guide explains how to release Trackly publicly so people can install it with:
 
 ```bash
-pip install trackly
+pip install trackly-cli
 ```
 
 It is written as a simple checklist. Follow it from top to bottom.
@@ -31,16 +31,12 @@ From the project folder:
 
 ```bash
 git status
-python -m py_compile trackly.py trackly_daemon.py backend/*.py cli/*.py
+python -m compileall -q trackly.py trackly_daemon.py backend cli
 pytest
 ```
 
-On Windows PowerShell, if `backend/*.py` does not expand correctly, run:
-
-```powershell
-python -m py_compile trackly.py trackly_daemon.py backend\*.py cli\*.py
-pytest
-```
+Install test and build tools first with `python -m pip install -e ".[dev]"`.
+The compile command works in both PowerShell and Unix shells.
 
 Expected result:
 
@@ -55,13 +51,13 @@ Expected result:
 The code currently uses this package name:
 
 ```toml
-name = "trackly"
+name = "trackly-cli"
 ```
 
 Before release, check if the name is available:
 
-1. Go to https://pypi.org/project/trackly/
-2. If PyPI says the project does not exist, you can use `trackly`.
+1. Go to https://pypi.org/project/trackly-cli/
+2. Confirm the name is available or that you control the existing project.
 3. If the name is taken, choose another name, for example:
    - `trackly-cli`
    - `trackly-time`
@@ -123,7 +119,7 @@ Then open GitHub and confirm the CI workflow runs.
 The CI workflow should run:
 
 - tests on Windows and Ubuntu
-- tests on Python 3.10, 3.11, 3.12, and 3.13
+- tests on Python 3.11, 3.12, and 3.13
 - a strict Ruff syntax/undefined-name check
 
 Do not publish to PyPI until CI passes.
@@ -198,8 +194,8 @@ dist/
 You should see files like:
 
 ```text
-trackly-1.2.0.tar.gz
-trackly-1.2.0-py3-none-any.whl
+trackly_cli-1.2.0.tar.gz
+trackly_cli-1.2.0-py3-none-any.whl
 ```
 
 If this fails, fix the build before publishing.
@@ -234,7 +230,7 @@ source trackly-release-test/bin/activate
 Install the wheel:
 
 ```bash
-pip install App-Time-Tracker/dist/trackly-1.2.0-py3-none-any.whl
+pip install App-Time-Tracker/dist/trackly_cli-1.2.0-py3-none-any.whl
 trackly help
 trackly sysinfo
 ```
@@ -294,7 +290,7 @@ After the publish workflow finishes:
 ```bash
 python -m venv fresh-trackly-test
 source fresh-trackly-test/bin/activate
-pip install trackly
+pip install trackly-cli
 trackly help
 ```
 
@@ -318,7 +314,7 @@ trackly help
 After PyPI is live, update the README so the first install option is:
 
 ```bash
-pip install trackly
+pip install trackly-cli
 ```
 
 Recommended README install section:
@@ -327,7 +323,7 @@ Recommended README install section:
 ## Install
 
 ```bash
-pip install trackly
+pip install trackly-cli
 trackly help
 trackly start
 ```
@@ -341,7 +337,7 @@ pip install -e .
 ```
 ````
 
-Do not advertise `pip install trackly` until the PyPI package actually exists.
+Do not advertise `pip install trackly-cli` until you have published and verified that package.
 
 ---
 
@@ -350,7 +346,7 @@ Do not advertise `pip install trackly` until the PyPI package actually exists.
 For CLI tools, `pipx` is often cleaner because it installs the command in an isolated environment:
 
 ```bash
-pipx install trackly
+pipx install trackly-cli
 ```
 
 You can add this to the README after PyPI works.
@@ -382,7 +378,7 @@ Windows and Linux. It stores data locally, tracks app names by default, supports
 idle detection, goals, categories, CSV export, and weekly/monthly reports.
 
 Install:
-pip install trackly
+pip install trackly-cli
 
 GitHub:
 https://github.com/vinay1359/App-Time-Tracker
@@ -436,7 +432,7 @@ Prepare a release without changing unrelated behavior.
 Tasks:
 1. Check git status and inspect pyproject.toml, README.md, cli/banner.py, and workflows.
 2. Update the version to VERSION_HERE in pyproject.toml and cli/banner.py.
-3. Run pytest, py_compile, and python -m build.
+3. Run pytest, compileall, and python -m build.
 4. Review the diff for accidental secrets, generated files, or unrelated changes.
 5. Update README only if user-facing commands changed.
 6. Summarize exactly what changed and what passed.

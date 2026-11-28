@@ -7,7 +7,6 @@ from __future__ import annotations
 import importlib.util
 import os
 import platform
-import shlex
 import sys
 from pathlib import Path
 from typing import Dict, List
@@ -103,11 +102,19 @@ def _linux_desktop_file() -> Path:
 
 def _windows_cmd_content(argv: List[str]) -> str:
     quoted = " ".join(_quote_windows_cmd_arg(arg) for arg in argv)
-    return f"@echo off\n{quoted} >nul 2>nul\n"
+    return f"@echo off\nchcp 65001 >nul\nsetlocal DisableDelayedExpansion\n{quoted} >nul 2>nul\n"
 
 
 def _linux_desktop_content(argv: List[str]) -> str:
-    exec_cmd = " ".join(shlex.quote(arg) for arg in argv)
+    def quote(arg):
+        # Exec quoting is parsed after Desktop Entry string escapes, not by a shell.
+        escaped = str(arg).replace("%", "%%")
+        for character in ('\\', '"', '`', '$'):
+            escaped = escaped.replace(character, "\\" + character)
+        escaped = escaped.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+        return '"' + escaped + '"'
+
+    exec_cmd = " ".join(quote(arg) for arg in argv)
     return (
         "[Desktop Entry]\n"
         "Type=Application\n"
@@ -120,4 +127,4 @@ def _linux_desktop_content(argv: List[str]) -> str:
 
 def _quote_windows_cmd_arg(arg: str) -> str:
     """Quote a Windows command file argument."""
-    return '"' + str(arg).replace('"', "") + '"'
+    return '"' + str(arg).replace('"', "").replace("%", "%%") + '"'

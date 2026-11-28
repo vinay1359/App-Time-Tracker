@@ -35,7 +35,7 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 
 ### Prerequisites
 
-- Python 3.10 or higher
+- Python 3.11 or higher
 - Windows or Linux operating system
 - pip (Python package manager)
 - **Linux only**: xdotool and xprop for X11 window tracking; xprintidle is optional for idle detection
@@ -264,6 +264,9 @@ trackly import-csv my_data.csv
 
 ### Privacy and Accuracy Controls
 
+Stop tracking before importing, correcting, or deleting history. These operations
+refuse to run while the daemon owns the data, so its next save cannot undo your changes.
+
 ```bash
 # Default: store only application names
 trackly privacy app-only
@@ -279,6 +282,9 @@ trackly idle
 
 # Exclude idle time after 10 minutes
 trackly idle threshold 10m
+
+# Stop before changing history
+trackly stop
 
 # Add or subtract manual time
 trackly adjust "Visual Studio Code" 30m
@@ -347,8 +353,27 @@ App-Time-Tracker/
   - Windows: `%LOCALAPPDATA%\Trackly\data\`
   - Linux: `~/.local/share/trackly/data/`
 - **Format**: JSON files (one file per day)
-- **Access**: Only you have access on your local machine
+- **Access**: Records are not encrypted. Anyone with access to your account or backups can read them.
 - **Deletion**: You can delete the entire folder at any time
+
+### Tracking limits and recovery
+
+- Python 3.10 is no longer supported. Patched Pillow releases require Python 3.11+.
+- Tracking estimates foreground application usage, not human attention.
+- Long gaps between samples are excluded. With the default sampling interval,
+  a gap longer than 10 seconds is not counted as active work.
+- Idle detection depends on the platform. X11 needs `xprintidle`; Wayland idle
+  detection remains limited.
+- Unreadable or corrupt history and settings produce an error instead of being
+  silently replaced. Stop tracking and restore the affected file from a backup.
+- `trackly status` shows reported tracking/save errors. A failed stop does not
+  claim that unsaved time was stored.
+- Checkpoints normally save every 10 seconds. A forced kill or power loss can
+  lose activity since the last successful checkpoint.
+- Stop a running older version before upgrading. Shutdown is cooperative; an
+  unresponsive process is not force-killed after the stop timeout.
+- CSV import saves one day at a time. If a later save fails, earlier days can
+  already be imported. Check history before retrying a failed import.
 
 
 ## Development
@@ -480,7 +505,6 @@ Contributions are welcome! Here's how you can help:
 - Goal notifications and reminders
 - Optional encrypted local storage
 - Packaged Windows installer with uninstall support
-- Automated tests and dependency security checks in CI
 - macOS support
 - Local web dashboard for visualization
 
