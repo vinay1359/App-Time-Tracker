@@ -1,4 +1,4 @@
-# Trackly - Professional Time Tracking for Developers
+# Trackly - private app time tracking for Windows and Linux
 # Core Dependencies (Cross-platform)
 
 # System monitoring (cross-platform)

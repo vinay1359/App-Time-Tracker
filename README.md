@@ -17,6 +17,11 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 - **Idle Detection** - Excludes inactive time after a configurable threshold
 - **Clean Command-Line Interface** - Short commands, readable tables, and focused help
 - **Persistent History** - Track your activity across all sessions
+- **Week, Month, and Range Reports** - See recent totals without date math
+- **Daily Goals** - Set goals like `coding 4h` and see progress in `trackly today`
+- **Category Grouping** - Group apps into categories such as coding, design, or communication
+- **Streak Tracking** - See consecutive days with tracked activity
+- **Autostart on Login** - Start tracking automatically when you sign in
 - **Manual Corrections** - Add or subtract time when automatic tracking needs adjustment
 - **JSON and CSV Export** - Move your data into spreadsheets or other tools
 - **Readable Terminal UX** - Short commands, focused help, and no account setup
@@ -102,9 +107,22 @@ trackly --version
 | Command | Description |
 |---------|-------------|
 | `trackly today` | View today's activity summary |
+| `trackly week` | View this week's activity summary |
+| `trackly month` | View this month's activity summary |
+| `trackly report --last 7d` | View a flexible range report |
 | `trackly history` | List all tracked dates |
 | `trackly history DATE` | View specific date (YYYY-MM-DD format) |
 | `trackly summary` | Show summary by application (all time) |
+| `trackly streak` | Show consecutive tracked days |
+
+### Goals and Categories
+
+| Command | Description |
+|---------|-------------|
+| `trackly goals` | Show daily goal progress |
+| `trackly goals set coding 4h` | Set a daily category/app/total goal |
+| `trackly categories` | Show configured app categories |
+| `trackly categories set coding "Visual Studio Code" PyCharm Neovim` | Define a category |
 
 ### Data Management
 
@@ -115,6 +133,8 @@ trackly --version
 | `trackly import-csv FILE` | Import CSV data |
 | `trackly privacy` | Show or change title tracking mode |
 | `trackly idle` | Show or change idle detection |
+| `trackly autostart` | Show autostart status |
+| `trackly autostart on` | Start Trackly automatically on login |
 | `trackly adjust APP TIME` | Manually correct tracked time |
 | `trackly clear` | Clear all history (requires confirmation) |
 | `trackly sysinfo` | Show system and platform information |
@@ -182,6 +202,11 @@ trackly status
 trackly today
 # Displays breakdown by application with time spent
 
+# View broader reports
+trackly week
+trackly month
+trackly report --last 7d
+
 # Stop tracking
 trackly stop
 # Shows session summary and saves data
@@ -198,6 +223,27 @@ trackly history 2026-01-15
 
 # View all-time summary by application
 trackly summary
+```
+
+### Goals, Categories, and Streaks
+
+```bash
+# Show the default categories
+trackly categories
+
+# Define a custom category
+trackly categories set coding "Visual Studio Code" PyCharm Neovim
+
+# Set daily goals
+trackly goals set coding 4h
+trackly goals set total 8h
+
+# View goal progress
+trackly today
+trackly goals
+
+# See consecutive tracked days
+trackly streak
 ```
 
 ### Exporting Data
@@ -237,6 +283,12 @@ trackly idle threshold 10m
 # Add or subtract manual time
 trackly adjust "Visual Studio Code" 30m
 trackly adjust "Google Chrome" -15m 2026-05-28
+
+# Start Trackly automatically on login
+trackly autostart on
+
+# Turn login autostart off
+trackly autostart off
 ```
 
 ---
@@ -259,10 +311,13 @@ App-Time-Tracker/
 |-- trackly.py               # Main CLI entry point
 |-- trackly_daemon.py        # Background daemon process
 |-- backend/tray_icon.py     # Optional system tray (pystray)
-|-- setup.py                 # Package configuration
+|-- pyproject.toml           # Package configuration
+|-- setup.py                 # Compatibility shim
 |-- requirements.txt         # Python dependencies
+|-- tests/                   # Regression tests
+|-- .github/workflows/       # CI and PyPI publishing workflows
 |-- README.md                # This file
-`-- LINUX_GUIDE.md           # Linux-specific instructions
+|-- LINUX_GUIDE.md           # Linux-specific instructions
 ```
 
 ---
@@ -276,6 +331,7 @@ App-Time-Tracker/
 - Application names by default
 - Window titles only when the user enables `browser-tabs` or `titles` privacy mode
 - Session start and stop times
+- Local settings for privacy mode, categories, goals, idle threshold, and autostart
 
 ### What We DON'T Track
 
@@ -297,6 +353,30 @@ App-Time-Tracker/
 
 ## Development
 
+### Fork and Run Locally
+
+```bash
+# Fork the repository on GitHub, then clone your fork
+git clone https://github.com/YOUR_USERNAME/App-Time-Tracker.git
+cd App-Time-Tracker
+
+# Create and activate a virtual environment
+python -m venv venv
+.\venv\Scripts\Activate.ps1  # Windows PowerShell
+# source venv/bin/activate    # Linux
+
+# Install dependencies and the local CLI command
+pip install -r requirements.txt
+pip install -e .
+
+# Verify the app
+trackly help
+trackly sysinfo
+trackly start
+trackly status
+trackly stop
+```
+
 ### Running from Source
 
 ```bash
@@ -311,15 +391,6 @@ python trackly.py start
 trackly start
 ```
 
-### Code Quality Standards
-
-- **Modular Architecture**: Clear separation between tracking, storage, and CLI layers
-- **Comprehensive Error Handling**: Try-catch blocks for all critical operations
-- **Type Annotations**: Full type hints for better maintainability
-- **Documentation**: Docstrings for all functions and classes
-- **Security**: Input validation and sanitization throughout
-
----
 
 ## Troubleshooting
 
@@ -403,52 +474,10 @@ Contributions are welcome! Here's how you can help:
 
 ---
 
-## Roadmap
-
-**Current Version: 1.2.0**
-
-**Completed Features:**
-- Cross-platform support (Windows and Linux)
-- Background tracking with daemon process
-- System tray icon with session time and quick-open summary in CMD/terminal
-- App-only tracking mode by default
-- Optional browser-title tracking
-- Idle detection with configurable threshold
-- Manual time corrections
-- CSV import/export
-- Local data storage with JSON format
-- CLI commands for all basic operations
-- Security hardening and input validation
-
-### Updating to this version
-
-From the project folder (with your virtual environment activated):
-
-```bash
-git pull
-pip install -r requirements.txt
-pip install -e .
-```
-
-Verify:
-
-```bash
-trackly version
-# Should show 1.2.0
-
-trackly start
-# Close the terminal; confirm the tray icon appears and the menu opens today's summary.
-
-trackly stop
-```
-
 **Future Enhancements:**
 - Redaction rules for private titles, domains, document names, or keywords
-- Category tagging for applications
 - Productivity scoring and insights
-- Weekly and monthly reports
-- Custom time goals and alerts
-- Autostart setup during installation
+- Goal notifications and reminders
 - Optional encrypted local storage
 - Packaged Windows installer with uninstall support
 - Automated tests and dependency security checks in CI

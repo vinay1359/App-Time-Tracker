@@ -37,8 +37,9 @@ Feature requests are welcome! Please include:
 ### Pull Requests
 
 1. **Fork the Repository**
+   Use GitHub's Fork button, then clone your fork:
    ```bash
-   git clone https://github.com/vinay1359/App-Time-Tracker.git
+   git clone https://github.com/YOUR_USERNAME/App-Time-Tracker.git
    cd App-Time-Tracker
    ```
 
@@ -56,12 +57,23 @@ Feature requests are welcome! Please include:
 
 4. **Test Your Changes**
    ```bash
+   python -m venv venv
+   # Windows PowerShell:
+   .\venv\Scripts\Activate.ps1
+   # Linux:
+   # source venv/bin/activate
+
+   pip install -r requirements.txt
+
    # Install in development mode
    pip install -e .
    
    # Test the functionality
+   trackly help
+   trackly sysinfo
    trackly start
    trackly status
+   trackly today
    trackly stop
    ```
 
@@ -176,7 +188,7 @@ App-Time-Tracker/
 When adding new features:
 
 1. Test on both Windows and Linux if possible
-2. Test with Python 3.8, 3.9, 3.10, 3.11, and 3.12
+2. Test with Python 3.10, 3.11, 3.12, and 3.13
 3. Test edge cases and error conditions
 4. Verify background process behavior
 5. Check data integrity after operations
@@ -210,7 +222,7 @@ Current areas where contributions are especially welcome:
 2. **Testing**: Unit tests and integration tests
 3. **Documentation**: Tutorials, examples, use cases
 4. **Performance**: Optimization improvements
-5. **Features**: Category tagging, productivity scoring
+5. **Features**: Productivity scoring, goal reminders, packaging
 6. **UI**: Better CLI output and formatting
 
 ## Questions?

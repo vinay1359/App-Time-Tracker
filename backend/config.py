@@ -5,9 +5,9 @@ Persistent user settings for Trackly.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from backend.platform_utils import get_data_directory
 
@@ -28,6 +28,20 @@ class TrackerConfig:
     idle_threshold_seconds: int = 300
     count_idle_grace: bool = True
     browser_tab_tracking_enabled: bool = False
+    categories: Dict[str, List[str]] = field(
+        default_factory=lambda: {
+            "coding": [
+                "Visual Studio Code",
+                "VS Code",
+                "PyCharm",
+                "IntelliJ IDEA",
+                "WebStorm",
+                "Neovim",
+                "Vim",
+            ]
+        }
+    )
+    daily_goals: Dict[str, int] = field(default_factory=dict)
 
 
 class ConfigStore:
@@ -94,4 +108,47 @@ class ConfigStore:
         if config.privacy_mode == "browser_tabs":
             config.browser_tab_tracking_enabled = True
 
+        config.categories = self._coerce_categories(raw.get("categories", config.categories))
+        config.daily_goals = self._coerce_goals(raw.get("daily_goals", config.daily_goals))
+
         return config
+
+    @staticmethod
+    def _coerce_categories(raw: Any) -> Dict[str, List[str]]:
+        if not isinstance(raw, dict):
+            return TrackerConfig().categories
+
+        categories: Dict[str, List[str]] = {}
+        for name, apps in raw.items():
+            key = " ".join(str(name).strip().lower().replace("_", "-").split())
+            if not key:
+                continue
+            if not isinstance(apps, list):
+                continue
+            clean_apps = []
+            for app in apps:
+                value = " ".join(str(app).strip().split())
+                if value and value.lower() not in {a.lower() for a in clean_apps}:
+                    clean_apps.append(value)
+            if clean_apps:
+                categories[key] = clean_apps
+
+        return categories or TrackerConfig().categories
+
+    @staticmethod
+    def _coerce_goals(raw: Any) -> Dict[str, int]:
+        if not isinstance(raw, dict):
+            return {}
+
+        goals: Dict[str, int] = {}
+        for target, seconds in raw.items():
+            key = " ".join(str(target).strip().lower().replace("_", "-").split())
+            if not key:
+                continue
+            try:
+                clean_seconds = int(seconds)
+            except (TypeError, ValueError):
+                continue
+            if clean_seconds > 0:
+                goals[key] = min(clean_seconds, 24 * 60 * 60)
+        return goals

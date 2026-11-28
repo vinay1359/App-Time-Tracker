@@ -72,6 +72,15 @@ def main():
         
         elif command == "today":
             handler.today()
+
+        elif command == "week":
+            handler.week()
+
+        elif command == "month":
+            handler.month()
+
+        elif command == "report":
+            handler.report(args)
         
         elif command == "history":
             date = args[0] if args else None
@@ -79,6 +88,18 @@ def main():
         
         elif command == "summary":
             handler.summary()
+
+        elif command == "goals":
+            handler.goals(args)
+
+        elif command == "categories":
+            handler.categories(args)
+
+        elif command == "streak":
+            handler.streak()
+
+        elif command == "autostart":
+            handler.autostart(args)
         
         elif command == "export":
             if args and args[0].lower() == "--csv":
@@ -138,7 +159,8 @@ def suggest_command(cmd: str):
     
     valid_commands = [
         "start", "stop", "status", "today", "history", 
-        "summary", "export", "import-csv", "privacy",
+        "week", "month", "report", "summary", "goals", "categories",
+        "streak", "autostart", "export", "import-csv", "privacy",
         "idle", "adjust", "clear", "sysinfo", "help", "version"
     ]
     

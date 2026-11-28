@@ -552,13 +552,22 @@ pip install -e .
 trackly start    # Start tracking
 trackly status   # Check status
 trackly today    # View today
+trackly week     # View this week
+trackly month    # View this month
 trackly stop     # Stop tracking
 
+# Goals and categories
+trackly categories
+trackly goals set coding 4h
+trackly streak
+
 # Data Management
-trackly history  # List dates
-trackly summary  # App summary
-trackly export   # Export data
-trackly clear    # Clear all data
+trackly report --last 7d  # Flexible report
+trackly history           # List dates
+trackly summary           # App summary
+trackly export --csv      # CSV export
+trackly autostart on      # Start on login
+trackly clear             # Clear all data
 
 # Troubleshooting
 ps aux | grep trackly  # Find process

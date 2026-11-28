@@ -22,7 +22,19 @@ console = Console(legacy_windows=False, highlight=False)
 def show_banner():
     """Display the Trackly banner"""
     console.print()
-    console.print(f"[cyan bold]{APP_NAME}[/cyan bold] [dim]v{VERSION}[/dim]")
+    art = [
+        " _______             _    _       ",
+        "|__   __|           | |  | |      ",
+        "   | |_ __ __ _  ___| | _| |_   _ ",
+        "   | | '__/ _` |/ __| |/ / | | | |",
+        "   | | | | (_| | (__|   <| | |_| |",
+        "   |_|_|  \\__,_|\\___|_|\\_\\_|\\__, |",
+        "                              __/ |",
+        "                             |___/ ",
+    ]
+    for line in art:
+        console.print(f"[cyan bold]{line}[/cyan bold]")
+    console.print(f"[bold]{APP_NAME}[/bold] [dim]v{VERSION}[/dim]")
     console.print(f"[dim]{TAGLINE}[/dim]")
     console.print()
 

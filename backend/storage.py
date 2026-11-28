@@ -7,6 +7,7 @@ Stores data locally in JSON format.
 
 import csv
 import json
+import math
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
@@ -24,6 +25,10 @@ class DataStorage:
     
     Format: One JSON file per day (YYYY-MM-DD.json)
     """
+
+    MAX_DATA_FILE_BYTES = 10 * 1024 * 1024
+    MAX_APP_NAME_LENGTH = 200
+    MAX_APP_SECONDS_PER_DAY = 24 * 60 * 60
     
     def __init__(self, custom_path: Optional[str] = None):
         """
@@ -58,25 +63,11 @@ class DataStorage:
         try:
             today = datetime.now().strftime("%Y-%m-%d")
             file_path = self.data_dir / f"{today}.json"
-            
-            # Prepare data structure
-            save_data = {
-                "date": today,
-                "last_updated": datetime.now().isoformat(),
-                "total_time": sum(data.values()),
-                "app_count": len(data),
-                "apps": {
-                    app: {
-                        "time": seconds,
-                        "percentage": (seconds / sum(data.values()) * 100) if sum(data.values()) > 0 else 0
-                    }
-                    for app, seconds in data.items()
-                }
-            }
+            save_data = self._build_day_payload(today, data)
             
             # Write to file
             with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(save_data, f, indent=2, ensure_ascii=False)
+                json.dump(save_data, f, indent=2, ensure_ascii=False, allow_nan=False)
             
             return True
         
@@ -96,28 +87,10 @@ class DataStorage:
             datetime.strptime(date, "%Y-%m-%d")
 
             file_path = self.data_dir / f"{date}.json"
-            clean_data = {
-                app: max(0.0, float(seconds))
-                for app, seconds in data.items()
-                if app and float(seconds) > 0
-            }
-            total = sum(clean_data.values())
-            save_data = {
-                "date": date,
-                "last_updated": datetime.now().isoformat(),
-                "total_time": total,
-                "app_count": len(clean_data),
-                "apps": {
-                    app: {
-                        "time": seconds,
-                        "percentage": (seconds / total * 100) if total > 0 else 0,
-                    }
-                    for app, seconds in clean_data.items()
-                },
-            }
+            save_data = self._build_day_payload(date, data)
 
             with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(save_data, f, indent=2, ensure_ascii=False)
+                json.dump(save_data, f, indent=2, ensure_ascii=False, allow_nan=False)
 
             return True
         except Exception as e:
@@ -174,14 +147,14 @@ class DataStorage:
             if not file_path.exists():
                 return None
             
-            # Check file size to prevent loading malicious large files (max 10MB)
+            # Check file size to prevent loading malicious large files.
             file_size = file_path.stat().st_size
-            if file_size > 10 * 1024 * 1024:  # 10MB limit
+            if file_size > self.MAX_DATA_FILE_BYTES:
                 print(f"Warning: File {date}.json is too large ({file_size} bytes), skipping")
                 return None
             
             with open(file_path, 'r', encoding='utf-8') as f:
-                return json.load(f)
+                return self._normalize_day_payload(date, json.load(f))
         
         except Exception as e:
             print(f"Error loading date {date}: {e}")
@@ -240,6 +213,98 @@ class DataStorage:
         except Exception as e:
             print(f"Error getting date range: {e}")
             return []
+
+    def load_between(self, start_date: str, end_date: str) -> List[Dict]:
+        """
+        Load data between two dates, inclusive.
+        """
+        try:
+            start = datetime.strptime(start_date, "%Y-%m-%d")
+            end = datetime.strptime(end_date, "%Y-%m-%d")
+            if end < start:
+                start, end = end, start
+
+            result = []
+            current = start
+            while current <= end:
+                data = self.load_date(current.strftime("%Y-%m-%d"))
+                if data:
+                    result.append(data)
+                current += timedelta(days=1)
+            return result
+        except Exception as e:
+            print(f"Error loading date range: {e}")
+            return []
+
+    def get_range_summary(self, start_date: str, end_date: str) -> Dict:
+        """
+        Aggregate app usage between two dates, inclusive.
+        """
+        days = self.load_between(start_date, end_date)
+        app_totals = defaultdict(float)
+
+        for day in days:
+            for app, info in day.get("apps", {}).items():
+                app_totals[app] += float(info.get("time", 0))
+
+        total_time = sum(app_totals.values())
+        sorted_apps = sorted(app_totals.items(), key=lambda item: item[1], reverse=True)
+
+        return {
+            "start_date": start_date,
+            "end_date": end_date,
+            "tracked_days": len(days),
+            "total_time": total_time,
+            "app_count": len(app_totals),
+            "apps": [
+                {
+                    "name": app,
+                    "time": seconds,
+                    "percentage": (seconds / total_time * 100) if total_time > 0 else 0,
+                }
+                for app, seconds in sorted_apps
+            ],
+        }
+
+    def get_tracking_streak(self) -> Dict[str, int | str | None]:
+        """
+        Return current and best streak information based on saved tracking days.
+        """
+        dates = sorted(self.get_all_dates())
+        tracked_dates = []
+        for date_str in dates:
+            day = self.load_date(date_str)
+            if day and float(day.get("total_time", 0)) > 0:
+                tracked_dates.append(date_str)
+
+        if not tracked_dates:
+            return {"current": 0, "best": 0, "latest": None}
+
+        tracked = {datetime.strptime(d, "%Y-%m-%d").date() for d in tracked_dates}
+        latest = max(tracked)
+
+        current = 0
+        cursor = latest
+        while cursor in tracked:
+            current += 1
+            cursor -= timedelta(days=1)
+
+        best = 0
+        run = 0
+        previous = None
+        for day in sorted(tracked):
+            if previous and (day - previous).days == 1:
+                run += 1
+            else:
+                run = 1
+            best = max(best, run)
+            previous = day
+
+        return {
+            "current": current,
+            "best": best,
+            "latest": latest.strftime("%Y-%m-%d"),
+        }
     
     def get_app_summary(self, days: Optional[int] = None) -> Dict[str, float]:
         """
@@ -316,7 +381,7 @@ class DataStorage:
             # Write export file
             output_path = Path(output_file)
             with open(output_path, 'w', encoding='utf-8') as f:
-                json.dump(export_data, f, indent=2, ensure_ascii=False)
+                json.dump(export_data, f, indent=2, ensure_ascii=False, allow_nan=False)
             
             return str(output_path.absolute())
         
@@ -380,7 +445,7 @@ class DataStorage:
             raise ValueError("Input file must be a .csv file")
         if not input_path.exists():
             raise FileNotFoundError(input_file)
-        if input_path.stat().st_size > 10 * 1024 * 1024:
+        if input_path.stat().st_size > self.MAX_DATA_FILE_BYTES:
             raise ValueError("CSV file is too large")
 
         imported_rows = 0
@@ -399,7 +464,7 @@ class DataStorage:
                 if not date or not app:
                     continue
                 datetime.strptime(date, "%Y-%m-%d")
-                seconds = max(0.0, float(row.get("seconds") or 0))
+                seconds = self._clean_seconds(row.get("seconds") or 0)
                 if seconds <= 0:
                     continue
 
@@ -408,7 +473,10 @@ class DataStorage:
                         pending[date] = self._app_times_from_day(self.load_date(date))
                     else:
                         pending[date] = {}
-                pending[date][app] = pending[date].get(app, 0.0) + seconds
+                pending[date][app] = min(
+                    self.MAX_APP_SECONDS_PER_DAY,
+                    pending[date].get(app, 0.0) + seconds,
+                )
                 imported_rows += 1
                 touched_dates.add(date)
 
@@ -431,8 +499,18 @@ class DataStorage:
         if not app:
             raise ValueError("Application name is required")
 
+        try:
+            delta = float(seconds_delta)
+        except (TypeError, ValueError):
+            raise ValueError("Correction must be a valid duration")
+        if not math.isfinite(delta):
+            raise ValueError("Correction must be a finite duration")
+
         current = self._app_times_from_day(self.load_date(date))
-        current[app] = max(0.0, current.get(app, 0.0) + float(seconds_delta))
+        current[app] = max(
+            0.0,
+            min(self.MAX_APP_SECONDS_PER_DAY, current.get(app, 0.0) + delta),
+        )
         if current[app] <= 0:
             current.pop(app, None)
 
@@ -446,10 +524,90 @@ class DataStorage:
         if not day_data:
             return {}
         return {
-            app: float(info.get("time", 0))
+            app: DataStorage._clean_seconds(info.get("time", 0) if isinstance(info, dict) else info)
             for app, info in day_data.get("apps", {}).items()
-            if float(info.get("time", 0)) > 0
+            if DataStorage._clean_seconds(info.get("time", 0) if isinstance(info, dict) else info) > 0
         }
+
+    @classmethod
+    def _build_day_payload(
+        cls,
+        date: str,
+        data: Dict[str, float],
+        last_updated: Optional[str] = None,
+    ) -> Dict:
+        clean_data = cls._clean_app_times(data)
+        total = sum(clean_data.values())
+        return {
+            "date": date,
+            "last_updated": last_updated or datetime.now().isoformat(),
+            "total_time": total,
+            "app_count": len(clean_data),
+            "apps": {
+                app: {
+                    "time": seconds,
+                    "percentage": (seconds / total * 100) if total > 0 else 0,
+                }
+                for app, seconds in clean_data.items()
+            },
+        }
+
+    @classmethod
+    def _normalize_day_payload(cls, fallback_date: str, raw: Dict) -> Optional[Dict]:
+        if not isinstance(raw, dict):
+            return None
+
+        date_value = raw.get("date") if isinstance(raw.get("date"), str) else fallback_date
+        try:
+            datetime.strptime(date_value, "%Y-%m-%d")
+        except ValueError:
+            date_value = fallback_date
+
+        raw_apps = raw.get("apps", {})
+        app_times: Dict[str, float] = {}
+        if isinstance(raw_apps, dict):
+            for app, info in raw_apps.items():
+                seconds = info.get("time", 0) if isinstance(info, dict) else info
+                clean_app = cls._clean_app_name(app)
+                clean_seconds = cls._clean_seconds(seconds)
+                if clean_app and clean_seconds > 0:
+                    app_times[clean_app] = clean_seconds
+
+        last_updated = raw.get("last_updated")
+        if not isinstance(last_updated, str):
+            last_updated = None
+        return cls._build_day_payload(date_value, app_times, last_updated=last_updated)
+
+    @classmethod
+    def _clean_app_times(cls, data: Dict[str, float]) -> Dict[str, float]:
+        clean_data: Dict[str, float] = {}
+        for app, seconds in data.items():
+            clean_app = cls._clean_app_name(app)
+            clean_seconds = cls._clean_seconds(seconds)
+            if clean_app and clean_seconds > 0:
+                clean_data[clean_app] = clean_data.get(clean_app, 0.0) + clean_seconds
+                clean_data[clean_app] = min(
+                    clean_data[clean_app],
+                    cls.MAX_APP_SECONDS_PER_DAY,
+                )
+        return clean_data
+
+    @classmethod
+    def _clean_app_name(cls, value: object) -> str:
+        clean = " ".join(str(value or "").split()).strip()
+        if len(clean) > cls.MAX_APP_NAME_LENGTH:
+            clean = clean[: cls.MAX_APP_NAME_LENGTH].rstrip()
+        return clean
+
+    @classmethod
+    def _clean_seconds(cls, value: object) -> float:
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            return 0.0
+        if not math.isfinite(seconds):
+            return 0.0
+        return max(0.0, min(seconds, cls.MAX_APP_SECONDS_PER_DAY))
     
     def clear_all_data(self) -> bool:
         """

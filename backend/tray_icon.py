@@ -46,6 +46,22 @@ def _python_exe_for_console() -> str:
     return exe
 
 
+def _windows_cmd_exe() -> str:
+    """Return the real Windows command processor path when available."""
+    comspec = os.environ.get("COMSPEC")
+    if comspec and Path(comspec).is_file():
+        return comspec
+    system_cmd = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "cmd.exe"
+    if system_cmd.is_file():
+        return str(system_cmd)
+    return "cmd.exe"
+
+
+def _quote_cmd_arg(arg: str) -> str:
+    """Quote an argument for the small cmd.exe launcher command."""
+    return '"' + str(arg).replace('"', "") + '"'
+
+
 def get_trackly_cli_argv() -> List[str]:
     """Argv prefix to invoke the Trackly CLI (same as `trackly` when on PATH)."""
     # Prefer invoking the actual installed module script via python.exe.
@@ -76,29 +92,14 @@ def open_terminal_with_trackly(subcommand: str) -> None:
         _log_tray_global(f"Launch request: subcommand={subcommand}, argv={argv}")
         if sys.platform == "win32":
             creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-            joined = subprocess.list2cmdline(argv)
-            try:
-                subprocess.Popen(
-                    ["cmd", "/c", "start", "", "cmd", "/k", joined],
-                    creationflags=creationflags,
-                    stdin=subprocess.DEVNULL,
-                    close_fds=False,
-                )
-                _log_tray_global("Windows launch success via cmd start")
-            except OSError:
-                # Fallback via PowerShell Start-Process.
-                subprocess.Popen(
-                    [
-                        "powershell",
-                        "-NoProfile",
-                        "-Command",
-                        f"Start-Process cmd -ArgumentList '/k {joined}'",
-                    ],
-                    creationflags=creationflags,
-                    stdin=subprocess.DEVNULL,
-                    close_fds=False,
-                )
-                _log_tray_global("Windows launch success via PowerShell fallback")
+            joined = " ".join(_quote_cmd_arg(arg) for arg in argv)
+            subprocess.Popen(
+                [_windows_cmd_exe(), "/k", joined],
+                creationflags=creationflags,
+                stdin=subprocess.DEVNULL,
+                close_fds=False,
+            )
+            _log_tray_global("Windows launch success via cmd")
             return
 
         # Linux: try common terminal emulators
