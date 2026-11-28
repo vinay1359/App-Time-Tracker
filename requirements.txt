@@ -1,4 +1,5 @@
-# Trackly - Professional Time Tracking for Developers
+# Trackly - private app time tracking for Windows and Linux
+# Requires Python 3.11+ for patched Pillow releases.
 # Core Dependencies (Cross-platform)
 
 # System monitoring (cross-platform)
@@ -7,12 +8,9 @@ psutil>=5.9.0
 # CLI framework and beautiful output
 rich>=13.0.0
 
-# Date/time utilities
-python-dateutil>=2.8.0
-
 # System tray (Windows: built-in backend; Linux: needs GTK/AppIndicator; see README)
 pystray>=0.19.0
-Pillow>=12.2.0
+Pillow>=13.0.0
 
 # Windows-specific dependencies
 pywin32>=305; sys_platform == 'win32'

@@ -2,16 +2,17 @@
 
 **Private app time tracking for Linux**
 
-This guide will help you install and run Trackly on Linux systems. Trackly supports both X11 and Wayland display servers.
+Trackly supports X11 and has active-window backends for Sway and Hyprland on Wayland.
+GNOME and KDE Wayland sessions are not supported by the current collector.
 
 ---
 
 ## System Requirements
 
 - **Operating System**: Linux (any modern distribution)
-- **Python**: 3.10 or higher
+- **Python**: 3.11 or higher
 - **Display Server**: X11 (recommended) or Wayland
-- **Desktop Environment**: Any (GNOME, KDE, XFCE, i3, Sway, etc.)
+- **Desktop Environment**: X11 desktops, or Sway/Hyprland on Wayland
 
 ---
 
@@ -23,7 +24,10 @@ This guide will help you install and run Trackly on Linux systems. Trackly suppo
 python3 --version
 ```
 
-You should see Python 3.10 or higher. If not, install it:
+You should see Python 3.11 or higher. If not, install a supported Python version.
+
+The default `python3` on older distributions can still be too old. Verify the
+version after installation and use a Python 3.11+ interpreter to create the venv.
 
 ```bash
 # Debian/Ubuntu
@@ -84,7 +88,10 @@ sudo pacman -S sway    # Arch
 ```
 
 **GNOME/KDE on Wayland:**
-Note: Wayland has security restrictions that may limit window tracking. X11 is recommended for full functionality.
+The current collector does not support these sessions. Use an X11 session instead.
+
+Idle detection uses `xprintidle` and is not generally available for native Wayland
+applications, even when active-window tracking works through Sway or Hyprland.
 
 ### 3. Verify Installation
 
@@ -110,12 +117,12 @@ which hyprctl
 
 ```bash
 # Clone from GitHub
-git clone https://github.com/yourusername/trackly.git
-cd trackly
+git clone https://github.com/vinay1359/App-Time-Tracker.git
+cd App-Time-Tracker
 
 # Or if you downloaded a zip file
-unzip trackly.zip
-cd trackly
+unzip App-Time-Tracker-main.zip
+cd App-Time-Tracker-main
 ```
 
 ### Step 2: Create Virtual Environment (Recommended)
@@ -191,7 +198,7 @@ trackly start
 # 3. Check what's being tracked
 trackly status
 # Output: TRACKING ACTIVE (running for 1h 23m)
-#         Current app: Firefox (15m 42s)
+#         Today's total and app count
 
 # 4. View today's summary
 trackly today
@@ -200,7 +207,7 @@ trackly today
 # 5. Stop tracking when done
 trackly stop
 # Output: OK Tracking stopped
-#         Total session: 3h 45m
+#         Today's Usage: 3h 45m
 ```
 
 ---
@@ -213,6 +220,10 @@ Your tracking data is stored locally at:
 ```
 ~/.local/share/trackly/data/
 ```
+
+Settings live at `~/.local/share/trackly/config.json`. Privacy and idle changes
+take effect after restarting tracking. Reports read the latest saved checkpoints.
+Stop tracking before importing, correcting, deleting, or restoring history.
 
 ### View Your Data
 
@@ -282,7 +293,7 @@ xprop -version
 
 **Solution**: Wayland has security restrictions. Try these options:
 
-1. **Switch to X11** (recommended for full functionality)
+1. **Switch to X11** for the supported active-window backend
    ```bash
    # Log out and select "X11" or "Xorg" session at login screen
    ```
@@ -317,22 +328,16 @@ chmod -R u+rw ~/.local/share/trackly/
 trackly stop
 ```
 
-**Solution 2**: Find and kill the process
+**Solution 2**: Inspect the exact daemon if stopping fails
 ```bash
-# Find the process
+# Inspect the PID and command line before taking action
 ps aux | grep trackly
-
-# Kill it (replace PID with actual process ID)
-kill <PID>
-
-# Or force kill
-kill -9 <PID>
 ```
 
-**Solution 3**: Use pkill
-```bash
-pkill -f trackly_daemon
-```
+`trackly stop` requests cooperative shutdown and waits up to five seconds.
+If it fails, check `trackly status` and storage permissions before retrying.
+Do not use broad `pkill` patterns. If you must send a signal manually, target only
+the verified daemon PID. `kill -9` bypasses the final save and can lose pending time.
 
 ### Issue: "High CPU usage"
 
@@ -354,7 +359,8 @@ ps aux | grep python
 ### What Trackly Tracks
 - Tracks application names (e.g., "Firefox", "VSCode")
 - Tracks time spent in each application
-- Tracks session start/stop times
+- Stores the latest daemon start/stop times in process state, not a session timeline
+- Stores window titles only in opt-in `browser-tabs` or `titles` mode
 
 ### What Trackly Does NOT Track
 - Does not track keystrokes or mouse movements
@@ -370,6 +376,11 @@ ps aux | grep python
 - **Open Source**: Inspect the code yourself
 - **Your Control**: Delete data anytime
 
+Records are not encrypted. Stop tracking before deleting history with `trackly clear`.
+Changing privacy mode does not erase titles already stored. See the README's
+[tracking limits and recovery](README.md#tracking-limits-and-recovery) for save,
+idle-detection, and CSV-import limits.
+
 ---
 
 ## Advanced Usage
@@ -377,6 +388,11 @@ ps aux | grep python
 ### Running on Startup
 
 To automatically start tracking when you log in:
+
+Use desktop autostart unless you already manage graphical user services. The
+systemd example requires the service to receive your desktop's `DISPLAY` and,
+where applicable, `XAUTHORITY`, `WAYLAND_DISPLAY`, and compositor socket variables.
+Without the correct session environment, the daemon can run without collecting windows.
 
 **Method 1: Systemd User Service**
 
@@ -394,7 +410,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/path/to/your/venv/bin/trackly start
+ExecStart=/path/to/your/venv/bin/python /path/to/App-Time-Tracker/trackly_daemon.py
 ExecStop=/path/to/your/venv/bin/trackly stop
 Restart=on-failure
 
@@ -404,30 +420,28 @@ WantedBy=default.target
 
 Enable and start:
 ```bash
+systemctl --user daemon-reload
 systemctl --user enable trackly.service
 systemctl --user start trackly.service
 ```
 
 **Method 2: Desktop Autostart**
 
-Create an autostart entry:
+Use the built-in command to generate an entry with escaped installation paths:
 ```bash
-mkdir -p ~/.config/autostart/
-nano ~/.config/autostart/trackly.desktop
+trackly autostart on
+trackly autostart
 ```
 
-Add this content:
-```ini
-[Desktop Entry]
-Type=Application
-Name=Trackly
-Exec=/path/to/your/venv/bin/trackly start
-Hidden=false
-NoDisplay=false
-X-GNOME-Autostart-enabled=true
+Disable it with:
+```bash
+trackly autostart off
 ```
 
-### Viewing Logs
+Choose one startup method. The systemd example runs the daemon in the foreground
+because `trackly start` detaches and is not a `Type=simple` service process.
+
+### Viewing status and logs
 
 ```bash
 # Check if tracking is running
@@ -438,6 +452,12 @@ ps aux | grep trackly
 
 # Monitor in real-time
 watch -n 2 trackly status
+
+# Tray diagnostics, when present
+tail -n 50 ~/.local/share/trackly/tray.log
+
+# For a systemd user service
+journalctl --user -u trackly.service
 ```
 
 ---
@@ -447,14 +467,18 @@ watch -n 2 trackly status
 ### X11 (Recommended)
 - Full window tracking support
 - Works with all desktop environments
-- More reliable
-- Better tested
+- Requires usable `xdotool` and `xprop` access to the active X11 session
 
 ### Wayland
 - Limited support due to security restrictions
 - Works with Sway compositor
 - Works with Hyprland compositor
-- May not work with GNOME/KDE on Wayland
+- GNOME/KDE native Wayland windows are not supported by the current collector
+- Idle-time reporting is limited
+
+Native Linux GUI and login startup were not exercised during the latest
+Windows-based repair verification. These are collector capabilities, not a claim
+that every distribution and desktop combination has been tested.
 
 **How to check your display server:**
 ```bash
@@ -496,7 +520,10 @@ If you encounter problems:
 
 ### Configuration Files
 - Data: `~/.local/share/trackly/data/`
-- Metadata: `~/.local/share/trackly/metadata.json`
+- Settings: `~/.local/share/trackly/config.json`
+- Latest daemon state: `~/.local/share/trackly/process_state.json`
+- Ownership lock: `~/.local/share/trackly/tracker.lock` (do not delete while running)
+- Desktop autostart: `${XDG_CONFIG_HOME:-$HOME/.config}/autostart/trackly.desktop`
 
 ### Useful Commands
 ```bash
@@ -504,34 +531,45 @@ If you encounter problems:
 du -sh ~/.local/share/trackly/
 
 # Backup your data
-tar -czf trackly-backup-$(date +%Y%m%d).tar.gz ~/.local/share/trackly/
+trackly stop
+tar -czf trackly-backup-$(date +%Y%m%d).tar.gz -C "$HOME/.local/share" trackly
 
-# Restore from backup
-tar -xzf trackly-backup-20260118.tar.gz -C ~/
+# Extract a trusted backup for inspection before restoring
+mkdir -p trackly-restore
+tar -xzf trackly-backup-20260118.tar.gz -C trackly-restore
 ```
 
+While tracking is stopped, review the extracted `trackly/data` and `trackly/config.json`
+before copying them back. Keep a backup of current files first. Do not restore PID,
+stop-request, lock, or process-state files from another run.
+
 ### Uninstallation
+
+If you created the systemd service, disable it with
+`systemctl --user disable --now trackly.service` before uninstalling. The built-in
+`autostart off` command removes only the desktop entry, not a custom service.
+
 ```bash
 # Stop tracking
 trackly stop
 
-# Uninstall package
-pip uninstall trackly
+# Remove the built-in login entry before uninstalling
+trackly autostart off
+pip uninstall trackly-cli
 
-# Remove data (optional)
+# Optional permanent deletion: back up first
 rm -rf ~/.local/share/trackly/
 
-# Remove virtual environment
+# Remove only this project's virtual environment, from the project directory
 deactivate
-cd ..
-rm -rf trackly/
+rm -rf venv/
 ```
 
 ---
 
 ## Tips for Linux Users
 
-1. **Use a terminal multiplexer** (tmux/screen) to keep sessions alive
+1. **Close the terminal when you want**. Tracking runs as a detached daemon.
 2. **Use `trackly help COMMAND`** when you need a reminder
 3. **Monitor with systemd** for automatic restarts
 4. **Backup regularly** using cron jobs
@@ -552,17 +590,26 @@ pip install -e .
 trackly start    # Start tracking
 trackly status   # Check status
 trackly today    # View today
+trackly week     # View this week
+trackly month    # View this month
 trackly stop     # Stop tracking
 
+# Goals and categories
+trackly categories
+trackly goals set coding 4h
+trackly streak
+
 # Data Management
-trackly history  # List dates
-trackly summary  # App summary
-trackly export   # Export data
-trackly clear    # Clear all data
+trackly report --last 7d  # Flexible report
+trackly history           # List dates
+trackly summary           # App summary
+trackly export --csv      # CSV export
+trackly autostart on      # Start on login
+trackly clear             # Clear all data
 
 # Troubleshooting
 ps aux | grep trackly  # Find process
-pkill -f trackly       # Kill process
+trackly stop          # Stop cooperatively
 trackly --version      # Check version
 ```
 

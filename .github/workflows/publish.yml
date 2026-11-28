@@ -1,0 +1,46 @@
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install verification tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .[dev] pip-audit
+
+      - name: Verify release
+        run: |
+          python -m pytest
+          python -m ruff check . --select E9,F63,F7,F82
+          python -m pip_audit --local --skip-editable
+
+      - name: Check declared minimum versions
+        run: |
+          python -c "import pathlib, tomllib; config = tomllib.loads(pathlib.Path('pyproject.toml').read_text()); deps = config['project']['dependencies'] + config['build-system']['requires']; pathlib.Path('minimums.txt').write_text('\n'.join(dep.replace('>=', '==') for dep in deps))"
+          python -m pip_audit -r minimums.txt --no-deps --disable-pip
+
+      - name: Build package
+        run: python -m build
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

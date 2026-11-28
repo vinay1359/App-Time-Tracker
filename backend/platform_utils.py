@@ -87,13 +87,16 @@ def _get_idle_seconds_windows() -> Optional[float]:
 
         last_input = LASTINPUTINFO()
         last_input.cbSize = ctypes.sizeof(LASTINPUTINFO)
-        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last_input)):
+        get_last_input = ctypes.windll.user32.GetLastInputInfo
+        get_last_input.argtypes = [ctypes.POINTER(LASTINPUTINFO)]
+        get_last_input.restype = wintypes.BOOL
+        get_tick_count = ctypes.windll.kernel32.GetTickCount
+        get_tick_count.argtypes = []
+        get_tick_count.restype = wintypes.DWORD
+        if not get_last_input(ctypes.byref(last_input)):
             return None
-        if hasattr(ctypes.windll.kernel32, "GetTickCount64"):
-            tick_count = ctypes.windll.kernel32.GetTickCount64()
-        else:
-            tick_count = ctypes.windll.kernel32.GetTickCount()
-        return max(0, (tick_count - last_input.dwTime) / 1000.0)
+        # LASTINPUTINFO is a DWORD, so elapsed time wraps every 2**32 milliseconds.
+        return ((get_tick_count() - last_input.dwTime) & 0xFFFFFFFF) / 1000.0
     except Exception:
         return None
 
@@ -221,9 +224,10 @@ def _get_active_window_x11() -> Optional[Tuple[str, str]]:
         try:
             window_id = subprocess.check_output(
                 ['xdotool', 'getactivewindow'],
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                timeout=1,
             ).decode('utf-8').strip()
-        except (subprocess.CalledProcessError, FileNotFoundError):
+        except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
             return None
         
         if not window_id:
@@ -233,16 +237,18 @@ def _get_active_window_x11() -> Optional[Tuple[str, str]]:
         try:
             window_title = subprocess.check_output(
                 ['xdotool', 'getwindowname', window_id],
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                timeout=1,
             ).decode('utf-8').strip()
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             window_title = ""
         
         # Get PID using xprop
         try:
             xprop_output = subprocess.check_output(
                 ['xprop', '-id', window_id, '_NET_WM_PID'],
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                timeout=1,
             ).decode('utf-8').strip()
             
             # Parse PID from output like "_NET_WM_PID(CARDINAL) = 12345"
@@ -257,7 +263,12 @@ def _get_active_window_x11() -> Optional[Tuple[str, str]]:
             
             return (app_name, window_title)
             
-        except (subprocess.CalledProcessError, ValueError, psutil.NoSuchProcess):
+        except (
+            subprocess.CalledProcessError,
+            subprocess.TimeoutExpired,
+            ValueError,
+            psutil.NoSuchProcess,
+        ):
             return None
     
     except Exception as e:
@@ -279,7 +290,8 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
         try:
             output = subprocess.check_output(
                 ['swaymsg', '-t', 'get_tree'],
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                timeout=2,
             ).decode('utf-8')
             
             tree = json.loads(output)
@@ -304,14 +316,20 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
                 
                 return (app_name, window_title)
         
-        except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError):
+        except (
+            subprocess.CalledProcessError,
+            subprocess.TimeoutExpired,
+            FileNotFoundError,
+            json.JSONDecodeError,
+        ):
             pass
         
         # Try using hyprctl for Hyprland compositor
         try:
             output = subprocess.check_output(
                 ['hyprctl', 'activewindow', '-j'],
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                timeout=2,
             ).decode('utf-8')
             
             window = json.loads(output)
@@ -323,7 +341,12 @@ def _get_active_window_wayland() -> Optional[Tuple[str, str]]:
             
             return (app_name, window_title)
         
-        except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError):
+        except (
+            subprocess.CalledProcessError,
+            subprocess.TimeoutExpired,
+            FileNotFoundError,
+            json.JSONDecodeError,
+        ):
             pass
         
         return None

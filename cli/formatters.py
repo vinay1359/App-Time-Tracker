@@ -5,13 +5,15 @@ Clean, professional formatting utilities
 
 import sys
 import platform
+import re
 from datetime import timedelta
-from typing import Dict, List
+from typing import Dict, List, NoReturn
 from rich import box
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.text import Text
+from rich.markup import escape
 
 # Configure console with UTF-8 encoding for Windows
 if platform.system() == 'Windows':
@@ -21,6 +23,11 @@ if platform.system() == 'Windows':
         pass
 
 console = Console(legacy_windows=False, highlight=False)
+_CONTROL_CODES = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def escape_text(value: str) -> str:
+    return escape(_CONTROL_CODES.sub("", value))
 
 
 def format_duration(seconds: float) -> str:
@@ -90,7 +97,7 @@ def create_app_table(apps: List[Dict], title: str = "Application Usage") -> Tabl
         bar = "#" * bar_length + "-" * (30 - bar_length)
         
         table.add_row(
-            name,
+            Text(_CONTROL_CODES.sub("", name)),
             format_duration(time_seconds),
             format_percentage(percentage),
             bar
@@ -189,19 +196,20 @@ def create_status_panel(status: Dict) -> Panel:
 
 def print_success(message: str):
     """Print success message"""
-    console.print(f"\n[green]OK[/green] {message}\n")
+    console.print(f"\n[green]OK[/green] {escape_text(message)}\n")
 
 
-def print_error(message: str):
-    """Print error message"""
-    console.print(f"\n[red]ERROR[/red] {message}\n")
+def print_error(message: str) -> NoReturn:
+    """Report a failed CLI operation and exit with a nonzero status."""
+    console.print(f"\n[red]ERROR[/red] {escape_text(message)}\n")
+    raise SystemExit(1)
 
 
 def print_warning(message: str):
     """Print warning message"""
-    console.print(f"\n[yellow]WARN[/yellow] {message}\n")
+    console.print(f"\n[yellow]WARN[/yellow] {escape_text(message)}\n")
 
 
 def print_info(message: str):
     """Print info message"""
-    console.print(f"\n[cyan]INFO[/cyan] {message}\n")
+    console.print(f"\n[cyan]INFO[/cyan] {escape_text(message)}\n")

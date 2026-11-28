@@ -37,8 +37,9 @@ Feature requests are welcome! Please include:
 ### Pull Requests
 
 1. **Fork the Repository**
+   Use GitHub's Fork button, then clone your fork:
    ```bash
-   git clone https://github.com/vinay1359/App-Time-Tracker.git
+   git clone https://github.com/YOUR_USERNAME/App-Time-Tracker.git
    cd App-Time-Tracker
    ```
 
@@ -55,15 +56,36 @@ Feature requests are welcome! Please include:
    - Update documentation as needed
 
 4. **Test Your Changes**
+   Use Python 3.11 or higher.
    ```bash
+   python -m venv venv
+   # Windows PowerShell:
+   .\venv\Scripts\Activate.ps1
+   # Linux:
+   # source venv/bin/activate
+
+   pip install -r requirements.txt
+
    # Install in development mode
-   pip install -e .
+   pip install -e ".[dev]"
+   python -m pytest
+   python -m ruff check . --select E9,F63,F7,F82
+   python -m compileall -q trackly.py trackly_daemon.py backend cli
    
    # Test the functionality
+   trackly help
+   trackly sysinfo
    trackly start
    trackly status
+   trackly today
    trackly stop
    ```
+
+   The automated suite uses temporary storage. Manual `trackly start` commands use
+   your normal profile and sample your desktop. For isolated installed-package
+   verification, run `.audit/verify_cli.py` with the test environment's Python from
+   outside the checkout. It creates temporary data and startup paths, but still
+   samples foreground app names.
 
 5. **Commit Your Changes**
    ```bash
@@ -157,7 +179,12 @@ App-Time-Tracker/
 |-- backend/          # Core tracking logic
 |   |-- tracker.py
 |   |-- storage.py
+|   |-- config.py
+|   |-- file_lock.py
+|   |-- file_utils.py
 |   |-- process_manager.py
+|   |-- autostart.py
+|   |-- tray_icon.py
 |   `-- platform_utils.py
 |-- cli/              # Command-line interface
 |   |-- commands.py
@@ -167,7 +194,7 @@ App-Time-Tracker/
 `-- trackly_daemon.py # Background daemon
 ```
 
-- **backend/**: Low-level functionality, no CLI output
+- **backend/**: Tracking, persistence, process ownership, and platform integration
 - **cli/**: User-facing components, uses Rich for formatting
 - Keep modules focused and single-purpose
 
@@ -176,7 +203,7 @@ App-Time-Tracker/
 When adding new features:
 
 1. Test on both Windows and Linux if possible
-2. Test with Python 3.8, 3.9, 3.10, 3.11, and 3.12
+2. Test with Python 3.11, 3.12, and 3.13
 3. Test edge cases and error conditions
 4. Verify background process behavior
 5. Check data integrity after operations
@@ -186,7 +213,7 @@ When adding new features:
 When changing functionality:
 
 1. Update README.md if user-facing features change
-2. Update CHANGELOG.md with your changes
+2. Describe user-visible changes and compatibility requirements in the PR or release notes
 3. Update docstrings in code
 4. Add examples if introducing new commands
 5. Update LINUX_GUIDE.md if Linux-specific
@@ -210,7 +237,7 @@ Current areas where contributions are especially welcome:
 2. **Testing**: Unit tests and integration tests
 3. **Documentation**: Tutorials, examples, use cases
 4. **Performance**: Optimization improvements
-5. **Features**: Category tagging, productivity scoring
+5. **Features**: Productivity scoring, goal reminders, packaging
 6. **UI**: Better CLI output and formatting
 
 ## Questions?

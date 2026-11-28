@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=84.1.0", "wheel>=0.48.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trackly-cli"
+version = "1.2.0"
+description = "Private app time tracking for Windows and Linux."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Trackly Contributors" }
+]
+dependencies = [
+  "psutil>=5.9.0",
+  "rich>=13.0.0",
+  "pystray>=0.19.0",
+  "Pillow>=13.0.0",
+  "pywin32>=305; sys_platform == 'win32'",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Topic :: Utilities",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Homepage = "https://github.com/vinay1359/App-Time-Tracker"
+Repository = "https://github.com/vinay1359/App-Time-Tracker"
+Issues = "https://github.com/vinay1359/App-Time-Tracker/issues"
+
+[project.scripts]
+trackly = "trackly:main"
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.2.0",
+  "pytest>=8.0.0",
+  "ruff>=0.8.0",
+]
+
+[tool.setuptools]
+packages = ["backend", "cli"]
+py-modules = ["trackly", "trackly_daemon"]
+include-package-data = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

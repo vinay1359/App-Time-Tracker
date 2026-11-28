@@ -24,12 +24,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from rich.console import Console
 
 # Import backend components
-from backend.tracker import TimeTracker
 from backend.storage import DataStorage
 from backend.process_manager import ProcessManager
 
 # Import CLI components
 from cli.commands import CommandHandler
+from cli.formatters import print_error, escape_text as escape
 from cli.banner import show_banner, VERSION
 
 console = Console(legacy_windows=False, highlight=False)
@@ -52,13 +52,29 @@ def main():
         
         # Initialize components
         storage = DataStorage()
-        tracker = TimeTracker(storage)
         process_mgr = ProcessManager()
-        handler = CommandHandler(tracker, storage, process_mgr)
+        handler = CommandHandler(None, storage, process_mgr)
         
         if args and args[0].lower() in {"--help", "-h", "help"}:
             handler.help(command)
             return
+
+        argument_limits = {
+            name: (0, 0) for name in (
+                "start", "stop", "status", "today", "week", "month", "summary",
+                "streak", "clear", "sysinfo", "version", "--version", "-v",
+            )
+        }
+        argument_limits.update({
+            "history": (0, 1), "privacy": (0, 1), "help": (0, 1),
+            "--help": (0, 1), "-h": (0, 1), "import-csv": (1, 1),
+            "autostart": (0, 1), "adjust": (2, 3),
+            "export": (0, 2 if args and args[0] == "--csv" else 1),
+        })
+        if command in argument_limits:
+            minimum, maximum = argument_limits[command]
+            if not minimum <= len(args) <= maximum:
+                print_error(f"Invalid arguments. Run 'trackly help {command}' for usage")
 
         # Route commands. Keep the public command set small and predictable.
         if command == "start":
@@ -72,6 +88,15 @@ def main():
         
         elif command == "today":
             handler.today()
+
+        elif command == "week":
+            handler.week()
+
+        elif command == "month":
+            handler.month()
+
+        elif command == "report":
+            handler.report(args)
         
         elif command == "history":
             date = args[0] if args else None
@@ -79,6 +104,18 @@ def main():
         
         elif command == "summary":
             handler.summary()
+
+        elif command == "goals":
+            handler.goals(args)
+
+        elif command == "categories":
+            handler.categories(args)
+
+        elif command == "streak":
+            handler.streak()
+
+        elif command == "autostart":
+            handler.autostart(args)
         
         elif command == "export":
             if args and args[0].lower() == "--csv":
@@ -119,15 +156,16 @@ def main():
         
         else:
             # Unknown command - show suggestion
-            console.print(f"\n[red]Unknown command:[/red] [yellow]{command}[/yellow]\n")
+            console.print(f"\n[red]Unknown command:[/red] [yellow]{escape(command)}[/yellow]\n")
             suggest_command(command)
+            raise SystemExit(2)
     
     except KeyboardInterrupt:
         console.print("\n[yellow]Interrupted by user[/yellow]\n")
         sys.exit(0)
     
     except Exception as e:
-        console.print(f"\n[red bold]Error:[/red bold] {str(e)}\n")
+        console.print(f"\n[red bold]Error:[/red bold] {escape(str(e))}\n")
         console.print("[dim]Run 'trackly help' for usage information[/dim]\n")
         sys.exit(1)
 
@@ -138,7 +176,8 @@ def suggest_command(cmd: str):
     
     valid_commands = [
         "start", "stop", "status", "today", "history", 
-        "summary", "export", "import-csv", "privacy",
+        "week", "month", "report", "summary", "goals", "categories",
+        "streak", "autostart", "export", "import-csv", "privacy",
         "idle", "adjust", "clear", "sysinfo", "help", "version"
     ]
     

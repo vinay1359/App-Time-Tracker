@@ -46,6 +46,17 @@ def _python_exe_for_console() -> str:
     return exe
 
 
+def _windows_cmd_exe() -> str:
+    """Return the real Windows command processor path when available."""
+    comspec = os.environ.get("COMSPEC")
+    if comspec and Path(comspec).is_file():
+        return comspec
+    system_cmd = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "cmd.exe"
+    if system_cmd.is_file():
+        return str(system_cmd)
+    return "cmd.exe"
+
+
 def get_trackly_cli_argv() -> List[str]:
     """Argv prefix to invoke the Trackly CLI (same as `trackly` when on PATH)."""
     # Prefer invoking the actual installed module script via python.exe.
@@ -76,29 +87,18 @@ def open_terminal_with_trackly(subcommand: str) -> None:
         _log_tray_global(f"Launch request: subcommand={subcommand}, argv={argv}")
         if sys.platform == "win32":
             creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-            joined = subprocess.list2cmdline(argv)
-            try:
-                subprocess.Popen(
-                    ["cmd", "/c", "start", "", "cmd", "/k", joined],
-                    creationflags=creationflags,
-                    stdin=subprocess.DEVNULL,
-                    close_fds=False,
-                )
-                _log_tray_global("Windows launch success via cmd start")
-            except OSError:
-                # Fallback via PowerShell Start-Process.
-                subprocess.Popen(
-                    [
-                        "powershell",
-                        "-NoProfile",
-                        "-Command",
-                        f"Start-Process cmd -ArgumentList '/k {joined}'",
-                    ],
-                    creationflags=creationflags,
-                    stdin=subprocess.DEVNULL,
-                    close_fds=False,
-                )
-                _log_tray_global("Windows launch success via PowerShell fallback")
+            environment = dict(os.environ)
+            for index, arg in enumerate(argv):
+                environment[f"TRACKLY_LAUNCH_ARG_{index}"] = arg
+            joined = " ".join(f'"%TRACKLY_LAUNCH_ARG_{index}%"' for index in range(len(argv)))
+            subprocess.Popen(
+                f'"{_windows_cmd_exe()}" /d /s /v:off /k "{joined}"',
+                env=environment,
+                creationflags=creationflags,
+                stdin=subprocess.DEVNULL,
+                close_fds=False,
+            )
+            _log_tray_global("Windows launch success via cmd")
             return
 
         # Linux: try common terminal emulators
@@ -244,8 +244,8 @@ def run_tray_or_fallback(
     try:
         import pystray
         from PIL import Image
-    except ImportError:
-        _log_tray(storage, "pystray/Pillow not available; using fallback loop")
+    except Exception as error:
+        _log_tray(storage, f"pystray/Pillow not available; using fallback loop: {error}")
         _fallback_sleep_loop(tracker)
         return
 
@@ -302,7 +302,6 @@ def run_tray_or_fallback(
             _log_tray(storage, "Tray action: stop requested")
             if tracker.is_running:
                 tracker.stop()
-            process_mgr.unregister_process()
             icon.stop()
         except Exception as e:
             _log_tray(storage, f"Tray stop error: {e}")
@@ -311,30 +310,40 @@ def run_tray_or_fallback(
 
     # Create menu
     import pystray
-    menu = pystray.Menu(
-        pystray.MenuItem(
-            "Open Today's Summary",
-            show_today,
-            default=True
-        ),
-        pystray.MenuItem(
-            "Show Status",
-            show_status
-        ),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem(
-            "Stop Tracking",
-            stop_tracking_handler
+    try:
+        menu = pystray.Menu(
+            pystray.MenuItem(
+                "Open Today's Summary",
+                show_today,
+                default=True
+            ),
+            pystray.MenuItem(
+                "Show Status",
+                show_status
+            ),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                "Stop Tracking",
+                stop_tracking_handler
+            )
         )
-    )
+    except Exception as error:
+        _log_tray(storage, f"Tray menu unavailable: {error}")
+        _fallback_sleep_loop(tracker)
+        return
 
     while tracker.is_running:
-        icon = pystray.Icon(
-            "Trackly",
-            image,
-            get_tooltip(),
-            menu=menu
-        )
+        try:
+            icon = pystray.Icon(
+                "Trackly",
+                image,
+                get_tooltip(),
+                menu=menu
+            )
+        except Exception as error:
+            _log_tray(storage, f"Tray backend unavailable: {error}")
+            _fallback_sleep_loop(tracker)
+            return
         icon_holder[0] = icon
 
         def updater(local_icon):
@@ -348,6 +357,9 @@ def run_tray_or_fallback(
 
         def setup_icon(icon_obj):
             """Setup icon on start"""
+            if not tracker.is_running:
+                icon_obj.stop()
+                return
             icon_obj.visible = True
             _log_tray(storage, "Tray icon started")
             threading.Thread(target=updater, args=(icon_obj,), daemon=True, name="TrayUpdater").start()
