@@ -279,6 +279,7 @@ tray.run_tray_or_fallback = run_tray
         [sys.executable, str(Path(trackly_daemon.__file__).resolve())],
         env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
+    stopper = None
     try:
         deadline = time.monotonic() + 10
         while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
@@ -308,8 +309,18 @@ tray.run_tray_or_fallback = run_tray
                     time.sleep(0.02)
                 assert information["tracking_error"] is None
         final_failure = save_failure and not recover
-        assert manager.stop_running_process() is not final_failure
+        # A sibling stopper leaves Popen as the sole reaper of the daemon on POSIX.
+        stopper = subprocess.Popen(
+            [
+                sys.executable, "-c",
+                "import sys; from backend.process_manager import ProcessManager; "
+                "sys.exit(not ProcessManager().stop_running_process())",
+            ],
+            env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
         stdout, stderr = child.communicate(timeout=10)
+        stop_stdout, stop_stderr = stopper.communicate(timeout=10)
+        assert stopper.returncode == int(final_failure), (stop_stdout, stop_stderr)
         assert (child.returncode == 0) is not final_failure, (stdout, stderr)
         history = list((root / "data").glob("*.json"))
         if final_failure:
@@ -330,4 +341,7 @@ tray.run_tray_or_fallback = run_tray
         if child.poll() is None:
             child.kill()
             child.communicate(timeout=10)
+        if stopper is not None and stopper.poll() is None:
+            stopper.kill()
+            stopper.communicate(timeout=10)
         manager.cleanup()
