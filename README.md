@@ -40,6 +40,9 @@ For Linux users, please see [LINUX_GUIDE.md](LINUX_GUIDE.md) for detailed instal
 - pip (Python package manager)
 - **Linux only**: xdotool and xprop for X11 window tracking; xprintidle is optional for idle detection
 
+On Wayland, the collector supports Sway and Hyprland. GNOME and KDE Wayland
+sessions are not supported by the current collector. macOS is not supported.
+
 ### Installation
 
 **Step 1: Clone or Download the Repository**
@@ -66,7 +69,7 @@ python -m venv venv
 # On Windows (CMD):
 venv\Scripts\activate.bat
 
-# On Linux/macOS:
+# On Linux:
 source venv/bin/activate
 ```
 
@@ -101,15 +104,17 @@ trackly --version
 | `trackly status` | Check if tracking is active |
 | `trackly help` | Show all available commands |
 | `trackly help COMMAND` | Explain one command with examples |
+| `trackly --version` | Show the installed version |
 
 ### History and Reports
 
 | Command | Description |
 |---------|-------------|
 | `trackly today` | View today's activity summary |
-| `trackly week` | View this week's activity summary |
-| `trackly month` | View this month's activity summary |
+| `trackly week` | View activity from Monday through today |
+| `trackly month` | View activity from the first of this month through today |
 | `trackly report --last 7d` | View a flexible range report |
+| `trackly report --from 2026-05-01 --to 2026-05-28` | View an inclusive date range |
 | `trackly history` | List all tracked dates |
 | `trackly history DATE` | View specific date (YYYY-MM-DD format) |
 | `trackly summary` | Show summary by application (all time) |
@@ -121,8 +126,12 @@ trackly --version
 |---------|-------------|
 | `trackly goals` | Show daily goal progress |
 | `trackly goals set coding 4h` | Set a daily category/app/total goal |
+| `trackly goals remove coding` | Remove one goal |
+| `trackly goals clear` | Remove all goals |
 | `trackly categories` | Show configured app categories |
 | `trackly categories set coding "Visual Studio Code" PyCharm Neovim` | Define a category |
+| `trackly categories add coding Vim` | Add apps to a category |
+| `trackly categories remove coding` | Remove a category |
 
 ### Data Management
 
@@ -135,6 +144,7 @@ trackly --version
 | `trackly idle` | Show or change idle detection |
 | `trackly autostart` | Show autostart status |
 | `trackly autostart on` | Start Trackly automatically on login |
+| `trackly autostart off` | Remove the login startup entry |
 | `trackly adjust APP TIME` | Manually correct tracked time |
 | `trackly clear` | Clear all history (requires confirmation) |
 | `trackly sysinfo` | Show system and platform information |
@@ -163,22 +173,19 @@ trackly status
 ### Stopping the Tracker
 
 ```bash
-# Method 1: Using the CLI (recommended)
+# Stop cooperatively and save the final totals
 trackly stop
-
-# Method 2: Using Task Manager (Windows)
-# Find "pythonw.exe" or "trackly_daemon" process and end it
-
-# Method 3: Using kill command (Linux)
-# Find the process ID and use: kill <PID>
 ```
+
+The tray menu also has **Stop Tracking**. Do not end arbitrary Python processes.
+Forced termination can lose activity since the last successful checkpoint.
 
 ### Background Process Behavior
 
 - Runs as a detached Python process
 - Monitors the active window every 2 seconds
 - Automatically saves data every 10 seconds
-- Low CPU usage (approximately 0.1%)
+- CPU usage depends on the desktop, platform tools, and active applications.
 - **Tray icon** (when `pystray` and `Pillow` are installed): look in the **notification area** (near the clock). Hover to see session time and today's total; **right-click** the icon for a menu, or **double-click** the default item to open today's summary in a new CMD (Windows) or terminal (Linux). On Linux, GTK/AppIndicator packages may be required (see [LINUX_GUIDE.md](LINUX_GUIDE.md)).
 - Data stored locally at:
   - **Windows**: `%LOCALAPPDATA%\Trackly\data\`
@@ -196,7 +203,7 @@ trackly start
 
 # Check current status
 trackly status
-# Shows: Tracking active, current app, and time statistics
+# Shows process uptime and the latest saved daily totals
 
 # View today's activity
 trackly today
@@ -209,7 +216,7 @@ trackly report --last 7d
 
 # Stop tracking
 trackly stop
-# Shows session summary and saves data
+# Saves data and shows process uptime plus today's usage
 ```
 
 ### Viewing Historical Data
@@ -259,13 +266,26 @@ trackly export my_data.json
 trackly export --csv my_data.csv
 
 # Import a Trackly CSV export
+trackly stop
 trackly import-csv my_data.csv
 ```
+
+Imports add to existing totals. Importing the same file twice adds its time twice.
+Exports use saved checkpoints, so stop tracking first if you need final totals.
+JSON export is an aggregate export, not a backup of settings or process state.
 
 ### Privacy and Accuracy Controls
 
 Stop tracking before importing, correcting, or deleting history. These operations
 refuse to run while the daemon owns the data, so its next save cannot undo your changes.
+
+Privacy and idle changes apply when tracking next starts. If tracking is active,
+run `trackly stop` and `trackly start` after changing those settings.
+Switching privacy modes does not remove titles already stored in history.
+
+Idle detection defaults to a five-minute threshold and counts that initial grace
+period. Thresholds accept 30 seconds through 24 hours. If the platform cannot
+report idle time, Trackly cannot exclude it.
 
 ```bash
 # Default: store only application names
@@ -308,6 +328,11 @@ App-Time-Tracker/
 |   |-- tracker.py           # Core tracking engine
 |   |-- storage.py           # Data persistence layer
 |   |-- process_manager.py   # Background process management
+|   |-- config.py            # Validated persistent settings
+|   |-- file_lock.py         # OS-backed ownership and settings locks
+|   |-- file_utils.py        # Atomic file replacement
+|   |-- autostart.py         # Login startup entries
+|   |-- tray_icon.py         # Optional system tray
 |   `-- platform_utils.py    # Cross-platform utilities
 |-- cli/
 |   |-- __init__.py
@@ -316,7 +341,6 @@ App-Time-Tracker/
 |   `-- banner.py            # Version and branding
 |-- trackly.py               # Main CLI entry point
 |-- trackly_daemon.py        # Background daemon process
-|-- backend/tray_icon.py     # Optional system tray (pystray)
 |-- pyproject.toml           # Package configuration
 |-- setup.py                 # Compatibility shim
 |-- requirements.txt         # Python dependencies
@@ -334,16 +358,16 @@ App-Time-Tracker/
 
 - Application names (e.g., "Chrome", "VS Code")
 - Time spent in each application
-- Application names by default
 - Window titles only when the user enables `browser-tabs` or `titles` privacy mode
-- Session start and stop times
-- Local settings for privacy mode, categories, goals, idle threshold, and autostart
+- Latest daemon start and stop times in process state, not a session timeline
+- Local settings for privacy mode, categories, goals, and idle detection
+- A separate login startup file when autostart is enabled
 
 ### What We DON'T Track
 
 - Keystrokes or mouse movements
 - Screen content or screenshots
-- Network activity or websites visited
+- Network traffic or browser URL history. Opt-in titles can still reveal website or document names.
 - File access or modifications
 - No data is ever sent to external servers
 
@@ -354,7 +378,9 @@ App-Time-Tracker/
   - Linux: `~/.local/share/trackly/data/`
 - **Format**: JSON files (one file per day)
 - **Access**: Records are not encrypted. Anyone with access to your account or backups can read them.
-- **Deletion**: You can delete the entire folder at any time
+- **Settings**: `config.json` is in the parent of the `data` directory.
+- **Deletion**: Stop tracking first, then use `trackly clear` to delete history.
+  Settings and login startup entries are separate.
 
 ### Tracking limits and recovery
 
@@ -390,9 +416,10 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1  # Windows PowerShell
 # source venv/bin/activate    # Linux
 
-# Install dependencies and the local CLI command
-pip install -r requirements.txt
-pip install -e .
+# Install the local CLI and development tools
+pip install -e ".[dev]"
+python -m pytest
+python -m ruff check . --select E9,F63,F7,F82
 
 # Verify the app
 trackly help
@@ -427,20 +454,23 @@ pip install -e .
 
 # Verify Python scripts directory is in PATH
 # Windows: Check if venv\Scripts is in PATH
-# Linux: Check if ~/.local/bin is in PATH
+# Linux: Check if venv/bin is in PATH, or ~/.local/bin for a user installation
 ```
 
 ### Tracker Won't Stop
 
 ```bash
-# Windows: Force stop via Task Manager
-# 1. Press Ctrl+Shift+Esc
-# 2. Find "pythonw.exe" with "trackly" in command line
-# 3. Right-click and select "End Task"
-
-# Linux: Force stop via terminal
-pkill -f trackly_daemon
+trackly status
+trackly stop
 ```
+
+A stop timeout reports failure after five seconds. It does not force-kill the
+process or confirm that pending data was saved. Check the reported error and
+storage permissions before retrying.
+
+If forced termination is unavoidable, inspect the exact PID and command line
+first. End only the Trackly daemon for this installation. Task Manager's
+**End Task** and Linux `kill -9` bypass saving and can lose pending activity.
 
 ### Data Not Saving
 

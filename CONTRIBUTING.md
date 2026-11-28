@@ -56,6 +56,7 @@ Feature requests are welcome! Please include:
    - Update documentation as needed
 
 4. **Test Your Changes**
+   Use Python 3.11 or higher.
    ```bash
    python -m venv venv
    # Windows PowerShell:
@@ -79,6 +80,12 @@ Feature requests are welcome! Please include:
    trackly today
    trackly stop
    ```
+
+   The automated suite uses temporary storage. Manual `trackly start` commands use
+   your normal profile and sample your desktop. For isolated installed-package
+   verification, run `.audit/verify_cli.py` with the test environment's Python from
+   outside the checkout. It creates temporary data and startup paths, but still
+   samples foreground app names.
 
 5. **Commit Your Changes**
    ```bash
@@ -172,7 +179,12 @@ App-Time-Tracker/
 |-- backend/          # Core tracking logic
 |   |-- tracker.py
 |   |-- storage.py
+|   |-- config.py
+|   |-- file_lock.py
+|   |-- file_utils.py
 |   |-- process_manager.py
+|   |-- autostart.py
+|   |-- tray_icon.py
 |   `-- platform_utils.py
 |-- cli/              # Command-line interface
 |   |-- commands.py
@@ -182,7 +194,7 @@ App-Time-Tracker/
 `-- trackly_daemon.py # Background daemon
 ```
 
-- **backend/**: Low-level functionality, no CLI output
+- **backend/**: Tracking, persistence, process ownership, and platform integration
 - **cli/**: User-facing components, uses Rich for formatting
 - Keep modules focused and single-purpose
 
@@ -201,7 +213,7 @@ When adding new features:
 When changing functionality:
 
 1. Update README.md if user-facing features change
-2. Update CHANGELOG.md with your changes
+2. Describe user-visible changes and compatibility requirements in the PR or release notes
 3. Update docstrings in code
 4. Add examples if introducing new commands
 5. Update LINUX_GUIDE.md if Linux-specific

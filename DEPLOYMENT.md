@@ -8,6 +8,10 @@ pip install trackly-cli
 
 It is written as a simple checklist. Follow it from top to bottom.
 
+Use Python 3.11 or higher. Stop older Trackly daemons before upgrading.
+The distribution name is `trackly-cli`; the installed command is `trackly`.
+PyPI installation below applies only after you publish and verify the package.
+
 ---
 
 ## What Is Already Done
@@ -17,7 +21,7 @@ These release-ready files are already in this repo:
 - `pyproject.toml` - modern Python package metadata
 - `.github/workflows/ci.yml` - test and lint workflow
 - `.github/workflows/publish.yml` - PyPI publish workflow
-- `tests/` - basic tests for storage, CSV import/export, and privacy behavior
+- `tests/` - regressions for accounting, storage, configuration, privacy, CLI, and lifecycle behavior
 - `README.md` - includes user commands and setup instructions
 
 The old `setup.py` is now only a compatibility shim. The real package config is in
@@ -30,13 +34,15 @@ The old `setup.py` is now only a compatibility shim. The real package config is 
 From the project folder:
 
 ```bash
+python -m pip install -e ".[dev]"
 git status
 python -m compileall -q trackly.py trackly_daemon.py backend cli
-pytest
+python -m pytest
+python -m ruff check . --select E9,F63,F7,F82
 ```
 
-Install test and build tools first with `python -m pip install -e ".[dev]"`.
 The compile command works in both PowerShell and Unix shells.
+This lint command checks critical errors, not the full default Ruff rule set.
 
 Expected result:
 
@@ -59,15 +65,18 @@ Before release, check if the name is available:
 1. Go to https://pypi.org/project/trackly-cli/
 2. Confirm the name is available or that you control the existing project.
 3. If the name is taken, choose another name, for example:
-   - `trackly-cli`
+   - `trackly-desktop`
    - `trackly-time`
    - `trackly-local`
 
-If you change the package name, update only this line in `pyproject.toml`:
+If you change the package name, update the `name` field in `pyproject.toml`:
 
 ```toml
 name = "trackly-cli"
 ```
+
+Also update distribution names and artifact filenames in installation and release
+instructions. The wheel uses underscores where the distribution name uses hyphens.
 
 Keep the command name as `trackly`:
 
@@ -121,6 +130,8 @@ The CI workflow should run:
 - tests on Windows and Ubuntu
 - tests on Python 3.11, 3.12, and 3.13
 - a strict Ruff syntax/undefined-name check
+- package builds
+- installed-dependency and declared-minimum advisory checks on Windows and Ubuntu
 
 Do not publish to PyPI until CI passes.
 
@@ -236,6 +247,15 @@ trackly sysinfo
 ```
 
 If the package name changed, the wheel filename will also change.
+
+Use the new environment's Python to run `App-Time-Tracker/.audit/verify_cli.py`
+from this parent directory for a broader installed-command check. It redirects
+history, settings, and startup entries into a temporary profile. It starts a real
+daemon with app-only desktop sampling, then stops it and removes the temporary files.
+
+```bash
+python App-Time-Tracker/.audit/verify_cli.py
+```
 
 ---
 
@@ -402,7 +422,9 @@ For every release:
 4. Run:
 
 ```bash
-pytest
+python -m pytest
+python -m ruff check . --select E9,F63,F7,F82
+python -m compileall -q trackly.py trackly_daemon.py backend cli
 python -m build
 trackly help
 trackly sysinfo
@@ -432,9 +454,9 @@ Prepare a release without changing unrelated behavior.
 Tasks:
 1. Check git status and inspect pyproject.toml, README.md, cli/banner.py, and workflows.
 2. Update the version to VERSION_HERE in pyproject.toml and cli/banner.py.
-3. Run pytest, compileall, and python -m build.
+3. Run pytest, the CI critical-error lint command, compileall, and python -m build.
 4. Review the diff for accidental secrets, generated files, or unrelated changes.
-5. Update README only if user-facing commands changed.
+5. Update affected docs for command, requirement, privacy, storage, or compatibility changes.
 6. Summarize exactly what changed and what passed.
 
 Do not publish, tag, or push unless I explicitly ask.
